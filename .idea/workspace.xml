@@ -6,7 +6,13 @@
   <component name="ChangeListManager">
     <list default="true" id="8b44700a-43a3-44e5-b388-8456ffada452" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/node_modules/.package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/node_modules/.package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/package.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/components/AdaptiveSpeakingFlow.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/AdaptiveSpeakingFlow.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/workers/whisper-worker/test_local.py" beforeDir="false" afterPath="$PROJECT_DIR$/workers/whisper-worker/test_local.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/workers/whisper-worker/worker.py" beforeDir="false" afterPath="$PROJECT_DIR$/workers/whisper-worker/worker.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -106,7 +112,7 @@
       <option name="presentableId" value="Default" />
       <updated>1758097765366</updated>
       <workItem from="1758097767040" duration="1729000" />
-      <workItem from="1758099571352" duration="3557000" />
+      <workItem from="1758099571352" duration="4332000" />
     </task>
     <servers />
   </component>

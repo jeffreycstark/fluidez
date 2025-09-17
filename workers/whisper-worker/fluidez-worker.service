@@ -1,0 +1,20 @@
+[Unit]
+Description=Fluidez Whisper Worker
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=10
+WorkingDirectory=/opt/fluidez-worker
+ExecStart=/usr/local/bin/docker-compose up
+ExecStop=/usr/local/bin/docker-compose down
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fluidez-worker
+User=ubuntu
+Group=docker
+
+[Install]
+WantedBy=multi-user.target

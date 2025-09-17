@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  whisper-worker:
+    image: fluidez-whisper-worker:latest
+    container_name: fluidez-whisper-worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - WHISPER_MODEL=${WHISPER_MODEL:-small}
+      - DEVICE=${DEVICE:-cpu}
+      - COMPUTE_TYPE=${COMPUTE_TYPE:-int8}
+      - POLL_INTERVAL=${POLL_INTERVAL:-5}
+      - BATCH_SIZE=${BATCH_SIZE:-1}
+    volumes:
+      - whisper-models:/app/models
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  whisper-models:
+    driver: local
