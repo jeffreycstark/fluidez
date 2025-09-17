@@ -1,0 +1,97 @@
+{
+  "metadata": {
+    "category": "speaking",
+    "version": "1.0.0",
+    "description": "Speaking practice items"
+  },
+  "items": [
+    {
+      "id": "spk_intro_20s",
+      "type": "recording",
+      "category": "speaking",
+      "difficulty": 1,
+      "instructions": "Introduce yourself in 20 seconds. Include your name, where you're from, and what you do.",
+      "duration": 20,
+      "config": {
+        "maxDuration": 20,
+        "minDuration": 15,
+        "showTimer": true,
+        "allowRetake": true
+      },
+      "scoring": {
+        "pauseRatioWeight": 0.4,
+        "durationWeight": 0.3,
+        "completionWeight": 0.3
+      }
+    },
+    {
+      "id": "spk_describe_60s",
+      "type": "recording",
+      "category": "speaking",
+      "difficulty": 2,
+      "instructions": "Describe your favorite place in detail. Talk about what it looks like, why you like it, and what you do there.",
+      "duration": 60,
+      "config": {
+        "maxDuration": 60,
+        "minDuration": 45,
+        "showTimer": true,
+        "allowRetake": true
+      }
+    },
+    {
+      "id": "spk_opinion_30s",
+      "type": "recording",
+      "category": "speaking",
+      "difficulty": 2,
+      "instructions": "Do you prefer working from home or in an office? Explain your choice.",
+      "duration": 30,
+      "config": {
+        "maxDuration": 30,
+        "minDuration": 20,
+        "showTimer": true
+      }
+    },
+    {
+      "id": "spk_story_90s",
+      "type": "recording",
+      "category": "speaking",
+      "difficulty": 3,
+      "instructions": "Tell a story about a memorable experience from your childhood. Include details about what happened, who was there, and how you felt.",
+      "duration": 90,
+      "config": {
+        "maxDuration": 90,
+        "minDuration": 60,
+        "showTimer": true,
+        "allowRetake": true,
+        "showPauseRatio": true
+      }
+    },
+    {
+      "id": "spk_explain_45s",
+      "type": "recording",
+      "category": "speaking",
+      "difficulty": 3,
+      "instructions": "Explain how to make your favorite food or drink. Be specific about the steps.",
+      "duration": 45,
+      "config": {
+        "maxDuration": 45,
+        "minDuration": 30,
+        "showTimer": true
+      }
+    },
+    {
+      "id": "spk_compare_60s",
+      "type": "recording",
+      "category": "speaking",
+      "difficulty": 4,
+      "instructions": "Compare living in a big city versus a small town. Discuss advantages and disadvantages of each.",
+      "duration": 60,
+      "config": {
+        "maxDuration": 60,
+        "minDuration": 45,
+        "showTimer": true,
+        "showPauseRatio": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  whisper-worker:
+    build: .
+    container_name: fluidez-whisper-worker
+    restart: unless-stopped
+    environment:
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - WHISPER_MODEL=${WHISPER_MODEL:-small}
+      - DEVICE=${DEVICE:-cpu}
+      - COMPUTE_TYPE=${COMPUTE_TYPE:-int8}
+      - POLL_INTERVAL=${POLL_INTERVAL:-5}
+      - BATCH_SIZE=${BATCH_SIZE:-1}
+      - PYTHONUNBUFFERED=1
+    volumes:
+      # Persist model downloads
+      - whisper-models:/app/models
+      # Optional: mount local directory for development
+      # - ./worker.py:/app/worker.py:ro
+    networks:
+      - fluidez-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Optional: GPU version (uncomment if you have NVIDIA GPU)
+  # whisper-worker-gpu:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile.gpu
+  #   container_name: fluidez-whisper-worker-gpu
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   environment:
+  #     - NVIDIA_VISIBLE_DEVICES=all
+  #     - SUPABASE_URL=${SUPABASE_URL}
+  #     - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+  #     - WHISPER_MODEL=${WHISPER_MODEL:-small}
+  #     - DEVICE=cuda
+  #     - COMPUTE_TYPE=float16
+  #     - POLL_INTERVAL=${POLL_INTERVAL:-5}
+  #     - BATCH_SIZE=${BATCH_SIZE:-2}
+  #   volumes:
+  #     - whisper-models-gpu:/app/models
+  #   networks:
+  #     - fluidez-network
+
+volumes:
+  whisper-models:
+    driver: local
+
+networks:
+  fluidez-network:
+    driver: bridge

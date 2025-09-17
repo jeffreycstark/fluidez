@@ -1,0 +1,126 @@
+{
+  "metadata": {
+    "category": "vocabulary",
+    "version": "1.0.0",
+    "description": "Vocabulary and language items"
+  },
+  "items": [
+    {
+      "id": "vocab_mcq_1",
+      "type": "mcq",
+      "category": "vocabulary",
+      "difficulty": 1,
+      "question": "Choose the correct word: The weather is very _____ today.",
+      "options": [
+        { "id": "a", "text": "beauty", "correct": false },
+        { "id": "b", "text": "beautiful", "correct": true },
+        { "id": "c", "text": "beautifully", "correct": false },
+        { "id": "d", "text": "beautify", "correct": false }
+      ],
+      "explanation": "'Beautiful' is the adjective form needed to describe the weather.",
+      "points": 10
+    },
+    {
+      "id": "vocab_mcq_2",
+      "type": "mcq",
+      "category": "vocabulary",
+      "difficulty": 2,
+      "question": "What is the opposite of 'ancient'?",
+      "options": [
+        { "id": "a", "text": "old", "correct": false },
+        { "id": "b", "text": "modern", "correct": true },
+        { "id": "c", "text": "antique", "correct": false },
+        { "id": "d", "text": "historical", "correct": false }
+      ],
+      "explanation": "'Modern' means belonging to the present time, opposite of ancient.",
+      "points": 10
+    },
+    {
+      "id": "vocab_cloze_1",
+      "type": "cloze",
+      "category": "vocabulary",
+      "difficulty": 2,
+      "text": "The scientist made an important {{discovery}} that changed our understanding of {{genetics}}.",
+      "blanks": [
+        {
+          "id": "blank1",
+          "answer": "discovery",
+          "alternatives": ["finding", "breakthrough"],
+          "hint": "Something found or learned for the first time"
+        },
+        {
+          "id": "blank2",
+          "answer": "genetics",
+          "alternatives": ["heredity", "DNA"],
+          "hint": "The study of genes and inheritance"
+        }
+      ],
+      "points": 20
+    },
+    {
+      "id": "vocab_cloze_2",
+      "type": "cloze",
+      "category": "vocabulary",
+      "difficulty": 3,
+      "text": "Despite the {{challenges}} we faced, our team {{persevered}} and finally {{achieved}} our goal.",
+      "blanks": [
+        {
+          "id": "blank1",
+          "answer": "challenges",
+          "alternatives": ["difficulties", "obstacles", "problems"],
+          "hint": "Difficult tasks or problems"
+        },
+        {
+          "id": "blank2",
+          "answer": "persevered",
+          "alternatives": ["persisted", "continued", "endured"],
+          "hint": "Continued despite difficulties"
+        },
+        {
+          "id": "blank3",
+          "answer": "achieved",
+          "alternatives": ["reached", "accomplished", "attained"],
+          "hint": "Successfully completed or obtained"
+        }
+      ],
+      "points": 30
+    },
+    {
+      "id": "vocab_mcq_3",
+      "type": "mcq",
+      "category": "vocabulary",
+      "difficulty": 3,
+      "question": "The word 'ubiquitous' means:",
+      "options": [
+        { "id": "a", "text": "rare and valuable", "correct": false },
+        { "id": "b", "text": "present everywhere", "correct": true },
+        { "id": "c", "text": "mysterious", "correct": false },
+        { "id": "d", "text": "ancient", "correct": false }
+      ],
+      "explanation": "Ubiquitous means appearing or found everywhere.",
+      "points": 15
+    },
+    {
+      "id": "vocab_cloze_3",
+      "type": "cloze",
+      "category": "vocabulary",
+      "difficulty": 1,
+      "text": "I usually {{wake}} up at 7 AM and {{have}} breakfast before going to work.",
+      "blanks": [
+        {
+          "id": "blank1",
+          "answer": "wake",
+          "alternatives": ["get"],
+          "hint": "Stop sleeping"
+        },
+        {
+          "id": "blank2",
+          "answer": "have",
+          "alternatives": ["eat", "take"],
+          "hint": "Consume food"
+        }
+      ],
+      "points": 10
+    }
+  ]
+}
