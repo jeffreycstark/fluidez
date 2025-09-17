@@ -1,0 +1,58 @@
+[project]
+name = "fluidez"
+version = "1.0.0"
+description = "Language assessment platform with adaptive learning"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.1.0",
+    "mypy>=1.0.0",
+    "pytest>=7.0.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+exclude = [
+    "node_modules",
+    "dist",
+    "build",
+    ".git",
+    "__pycache__",
+    "*.egg-info",
+    ".venv",
+    "venv",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",  # pycodestyle errors
+    "F",  # pyflakes
+    "I",  # isort
+    "N",  # pep8-naming
+    "UP", # pyupgrade
+    "B",  # flake8-bugbear
+    "C4", # flake8-comprehensions
+    "SIM", # flake8-simplify
+]
+ignore = [
+    "E501", # line too long (handled by formatter)
+]
+
+[tool.mypy]
+python_version = "3.9"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false  # Less strict for main project
+disallow_any_unimported = false
+no_implicit_optional = true
+check_untyped_defs = true
+no_implicit_reexport = true
+strict_equality = true
+exclude = [
+    "node_modules",
+    "dist",
+    "build",
+]

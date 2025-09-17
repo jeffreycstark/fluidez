@@ -1,21 +1,26 @@
 # Use Python slim image for smaller size
 FROM python:3.11-slim
 
-# Install system dependencies for audio processing
+# Install system dependencies for audio processing and uv
 RUN apt-get update && apt-get install -y \
     ffmpeg \
     gcc \
     g++ \
+    curl \
     && rm -rf /var/lib/apt/lists/*
+
+# Install uv
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:${PATH}"
 
 # Set working directory
 WORKDIR /app
 
-# Copy requirements first for better caching
-COPY requirements.txt .
+# Copy project files for uv
+COPY pyproject.toml uv.lock ./
 
-# Install Python dependencies
-RUN pip install --no-cache-dir -r requirements.txt
+# Install Python dependencies using uv
+RUN uv sync --frozen --no-dev
 
 # Create directory for model downloads
 RUN mkdir -p /app/models

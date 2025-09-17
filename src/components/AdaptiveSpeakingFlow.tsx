@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMachine } from '@xstate/react';
+import { useNavigate } from 'react-router-dom';
 import { adaptiveSpeakingMachine } from '../machines/adaptiveSpeakingMachine';
 import { saveAttempt, logEvent } from '../lib/supabase';
 import { realtimeManager, NLPMetrics } from '../lib/realtimeSubscription';
@@ -8,6 +9,7 @@ import { SynonymNudge } from './SynonymNudge';
 
 export function AdaptiveSpeakingFlow() {
   const [state, send] = useMachine(adaptiveSpeakingMachine);
+  const navigate = useNavigate();
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
 
@@ -270,10 +272,15 @@ export function AdaptiveSpeakingFlow() {
             </div>
 
             <button
-              onClick={() => send({ type: 'FINISH' })}
+              onClick={() => {
+                send({ type: 'FINISH' });
+                if (attemptId) {
+                  navigate(`/results/${attemptId}`);
+                }
+              }}
               style={buttonStyle}
             >
-              Finish
+              View Detailed Results
             </button>
           </div>
         );
