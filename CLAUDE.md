@@ -6,15 +6,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Fluidez is a language assessment platform with adaptive learning flows, implementing real-time speech analysis and NLP-driven interventions. The architecture combines React/TypeScript frontend with XState for complex flow control, Supabase for backend services, and Python workers for ML processing.
 
+## Project Structure
+
+The repository has two main development contexts:
+- **Root level**: Contains legacy/prototype code and Python workers
+- **fluidez-app/**: Main React application (active development)
+
+**Important**: Most frontend development happens in `fluidez-app/` directory, not the root `src/` directory.
+
 ## Core Commands
 
-### Frontend Development
+### Frontend Development (Main App)
 ```bash
+cd fluidez-app       # Navigate to main app directory
 npm install          # Install dependencies
 npm run dev          # Start Vite dev server (http://localhost:5173)
-npm run build        # Build for production
+npm run build        # Build for production (tsc -b && vite build)
 npm run lint         # Run ESLint on TypeScript/React files
-npm run typecheck    # Type-check without emitting
+npm run preview      # Preview production build
 ```
 
 ### Python Development (Whisper Worker)
@@ -33,27 +42,34 @@ docker-compose up -d  # Run CPU version
 docker-compose up -d whisper-worker-gpu  # Run GPU version
 ```
 
+### Development Workflow
+**Always work in `fluidez-app/` for frontend changes unless explicitly modifying legacy/prototype code.**
+
 ## Architecture
 
 ### State Management (XState)
-The application uses XState machines for complex flow orchestration:
+The application uses XState v5 machines for complex flow orchestration:
 
-- **`adaptiveSpeakingMachine.ts`**: Core adaptive learning flow that responds to NLP metrics in real-time
+- **`fluidez-app/src/machines/adaptiveSpeakingMachine.ts`**: Core adaptive learning flow that responds to NLP metrics in real-time
   - Monitors speech patterns and triggers interventions (e.g., synonym nudges when words repeated 3+ times)
   - States: idle → intro → initialRecording → processingMetrics → evaluatingRules → adaptiveItem/synonymNudge → mainPractice → summary
   - Global event handlers for real-time triggers (TRIGGER_GOOD_SYNONYMS, TRIGGER_SYNONYM_NUDGE)
+  - Uses XState v5 syntax with createMachine and assign actions
 
 ### Real-time Subscriptions
-The `realtimeSubscription.ts` manages Supabase Realtime channels:
+The `fluidez-app/src/lib/realtimeSubscription.ts` manages Supabase Realtime channels:
 - Subscribes to `events` table INSERT operations filtered by `attempt_id`
 - Processes NLP metrics events to trigger XState transitions
-- Singleton pattern with automatic cleanup
+- Singleton pattern with automatic cleanup via `RealtimeSubscriptionManager`
+- Provides React hook `useRealtimeMetrics` for component integration
 
 ### Adaptive Rules Engine
-`adaptiveRules.ts` implements a priority-based rule system:
+`fluidez-app/src/lib/adaptiveRules.ts` implements a priority-based rule system:
 - Rules evaluate NLP metrics (TTR, pause ratio, word frequency)
-- Each rule has conditions, actions, and priorities
+- Each rule has conditions, actions, and priorities (higher number = higher priority)
 - Generates adaptive learning items based on triggered rules
+- Special rules for common words like "good" and "very" repetition
+- Uses priority system to determine which interventions to show first
 
 ### Database Schema
 
@@ -88,10 +104,11 @@ The Whisper worker (`workers/whisper-worker/worker.py`) implements:
 ## Key Implementation Patterns
 
 ### Supabase Integration
-- **Client initialization**: `src/lib/supabase.ts` exports configured client
+- **Client initialization**: `fluidez-app/src/lib/supabase.ts` exports configured client
 - **Real-time**: Use `RealtimeSubscriptionManager` for channel management
 - **Storage**: Audio files go to 'artifacts' bucket via signed URLs
 - **Edge Functions**: `supabase/functions/sign-upload` handles secure uploads
+- **Dependencies**: Uses @supabase/supabase-js v2.57.4 with React Query for caching
 
 ### Adaptive Interventions
 When implementing new adaptive rules:
@@ -115,11 +132,19 @@ const recorder = new EnhancedRecorder({
 ## Development Workflow
 
 ### Adding New Assessment Module
-1. Create XState machine in `src/machines/`
-2. Create main component in `src/components/`
-3. Add route in `src/App.tsx`
-4. If ML processing needed, extend Python worker
-5. Add database migrations if new tables needed
+1. Create XState machine in `fluidez-app/src/machines/`
+2. Create main component in `fluidez-app/src/components/`
+3. Add route in `fluidez-app/src/App.tsx`
+4. If ML processing needed, extend Python worker in `workers/whisper-worker/`
+5. Add database migrations if new tables needed in SQL files at project root
+
+### Technology Stack
+- **Frontend**: React 19.1.1, TypeScript 5.8.3, Vite 7.1.2
+- **State Management**: XState 5.21.0 with @xstate/react 6.0.0
+- **Routing**: React Router DOM 7.9.1
+- **HTTP Client**: Axios 1.12.2 with @tanstack/react-query 5.89.0
+- **Backend**: Supabase with real-time subscriptions
+- **ML Processing**: Python with faster-whisper, managed via uv package manager
 
 ### Testing Adaptive Triggers
 The system includes test hints for development:
@@ -131,14 +156,35 @@ The system includes test hints for development:
 
 ### Required Environment Variables
 ```bash
-# Frontend (.env)
+# Frontend (.env in fluidez-app/)
 VITE_SUPABASE_URL=https://[project].supabase.co
 VITE_SUPABASE_ANON_KEY=eyJ...
 
-# Python Worker (.env)
+# Python Worker (.env in workers/whisper-worker/)
 SUPABASE_URL=https://[project].supabase.co
 SUPABASE_SERVICE_ROLE_KEY=eyJ...  # Service role for admin access
 WHISPER_MODEL=small  # tiny|base|small|medium|large
+```
+
+### File Structure Context
+```
+fluidez/
+├── fluidez-app/                    # Main React application
+│   ├── src/
+│   │   ├── machines/              # XState machines
+│   │   ├── components/            # React components
+│   │   ├── lib/                   # Utility libraries
+│   │   └── App.tsx               # Main app component
+│   ├── package.json              # Frontend dependencies
+│   └── .env                      # Frontend environment variables
+├── workers/whisper-worker/        # Python ML processing
+│   ├── worker.py                 # Main worker script
+│   ├── pyproject.toml           # Python dependencies
+│   └── .env                     # Worker environment variables
+├── src/                          # Legacy/prototype code (avoid editing)
+├── database_schema.sql           # Database setup
+├── CLAUDE.md                     # This file
+└── package.json                  # Root package.json (legacy)
 ```
 
 ### Supabase Setup

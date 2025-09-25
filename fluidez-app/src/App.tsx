@@ -1,35 +1,50 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { Home } from './routes/Home';
+// import { AdaptiveSpeakingFlow } from './components/AdaptiveSpeakingFlow';
+import { VocabularyPractice } from './components/VocabularyPractice';
+import { WritingCapture } from './components/WritingCapture';
+// import { PlacementTest } from './components/PlacementTest';
+// import SpeakingFlowPractice from './components/SpeakingFlowPractice';
+import AdaptiveReadingQuestionFlow from './components/AdaptiveReadingQuestionFlow';
+import './App.css';
 
 function App() {
-  const [count, setCount] = useState(0)
-
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    <Router>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        {/* <Route path="/adaptive-speaking" element={<AdaptiveSpeakingFlow />} /> */}
+        <Route path="/vocabulary" element={<VocabularyPractice />} />
+        <Route path="/writing" element={<WritingCapture />} />
+        {/* <Route path="/speaking-flow" element={<SpeakingFlowPractice />} /> */}
+        {/* <Route path="/placement-test" element={<PlacementTest />} /> */}
+        <Route path="/adaptive-reading" element={<AdaptiveReadingQuestionFlow />} />
+        <Route path="/results/:attemptId" element={<ResultsPlaceholder />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Router>
+  );
 }
 
-export default App
+// Placeholder components for future implementation
+function ResultsPlaceholder() {
+  return (
+    <div style={{ padding: '2rem', textAlign: 'center' }}>
+      <h1>📈 Results Dashboard</h1>
+      <p>Detailed assessment results coming soon!</p>
+      <a href="/" style={{ color: '#4CAF50' }}>← Back to Home</a>
+    </div>
+  );
+}
+
+function NotFound() {
+  return (
+    <div style={{ padding: '2rem', textAlign: 'center' }}>
+      <h1>404 - Page Not Found</h1>
+      <p>The requested page doesn't exist.</p>
+      <a href="/" style={{ color: '#4CAF50' }}>← Back to Home</a>
+    </div>
+  );
+}
+
+export default App;
