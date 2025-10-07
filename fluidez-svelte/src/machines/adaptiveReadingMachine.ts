@@ -24,6 +24,7 @@ export interface ReadingPassage {
   id: string;
   title: string;
   content: string;
+  text: string; // Plain text for question generation
   source?: string;
   cefr_level: CEFRLevel;
   complexity_analysis: TextComplexity;
@@ -273,28 +274,36 @@ function generateComprehensionQuestions(
   targetDifficulty: number,
   questionCount: number = 5
 ): Question[] {
-  // Mock implementation - in production, this would use AI/NLP to generate questions
+  // Simple mock implementation for immediate display
+  // This generates basic template questions that will work for testing
   const questions: Question[] = [];
 
-  // Question type distribution based on difficulty
-  const questionTypes: Question['type'][] = targetDifficulty < 0.3
-    ? ['multiple_choice', 'detail', 'vocabulary_context']
-    : targetDifficulty < 0.7
-    ? ['multiple_choice', 'inference', 'main_idea', 'cloze']
-    : ['inference', 'main_idea', 'vocabulary_context', 'cloze'];
+  // Extract sentences from passage for question generation
+  const sentences = passage.text.split(/[.!?]+/).filter(s => s.trim().length > 10);
 
   for (let i = 0; i < questionCount; i++) {
-    const type = questionTypes[i % questionTypes.length];
+    const sentenceIndex = Math.min(i, sentences.length - 1);
+    const sentence = sentences[sentenceIndex]?.trim() || 'The passage discusses various topics';
+
+    // Extract key words from sentence
+    const words = sentence.split(' ').filter(w => w.length > 3);
+    const keyWord = words[Math.floor(words.length / 2)] || 'topic';
+
     const difficulty = Math.max(0.1, Math.min(0.9, targetDifficulty + (Math.random() - 0.5) * 0.3));
 
     questions.push({
       id: `q_${passage.id}_${i + 1}`,
-      type,
-      question_text: `Question ${i + 1} (${type.replace('_', ' ')})`,
-      correct_answer: `Answer ${i + 1}`,
+      type: 'multiple_choice',
+      question_text: `According to the passage, what is mentioned about "${keyWord}"?`,
+      correct_answer: 0,
       difficulty_level: difficulty,
       cognitive_load: difficulty < 0.4 ? 'low' : difficulty < 0.7 ? 'medium' : 'high',
-      options: type === 'multiple_choice' ? [`Option A`, `Option B`, `Option C`, `Option D`] : undefined
+      options: [
+        sentence.substring(0, 50) + '...',
+        'This is not mentioned in the passage',
+        'The opposite is stated',
+        'The passage does not provide this information'
+      ]
     });
   }
 
@@ -473,15 +482,24 @@ export const adaptiveReadingMachine = createMachine({
       entry: [
         assign(({ context }) => {
           // Mock passage selection - in production, fetch from database
+          const passageText = `The integration of digital technology in modern education has revolutionized learning methodologies across the globe. From interactive whiteboards to personalized learning platforms, technology has transformed the traditional classroom into a dynamic environment where students can engage with content in unprecedented ways. Educational software now adapts to individual learning styles, providing customized feedback and pacing that was impossible in conventional teaching settings.
+
+Research indicates that students using digital tools demonstrate improved critical thinking skills and greater engagement with course material. However, educators emphasize that technology should complement, not replace, fundamental teaching practices. The most effective implementations combine innovative digital resources with proven pedagogical techniques, creating a balanced approach that maximizes student outcomes.
+
+Despite these advantages, challenges remain. Not all students have equal access to technology, creating a digital divide that can exacerbate existing educational inequalities. Schools in underserved communities often lack the infrastructure and resources necessary to fully leverage digital learning tools. Additionally, teachers require comprehensive training to effectively integrate technology into their curricula, a process that demands time and institutional support.
+
+Looking forward, the future of educational technology appears promising. Artificial intelligence and machine learning are beginning to offer even more sophisticated personalization, while virtual reality opens new possibilities for immersive learning experiences. As these technologies mature, the educational landscape will continue to evolve, presenting both opportunities and challenges for learners and educators alike.`;
+
           const mockPassages: ReadingPassage[] = [
             {
               id: 'passage_1',
               title: 'Digital Technology in Education',
-              content: 'The integration of digital technology in modern education has revolutionized learning methodologies...',
+              content: passageText,
+              text: passageText, // Add text field for question generation
               cefr_level: 'B2',
-              complexity_analysis: getTextComplexityEngine().analyzeComplexity('The integration of digital technology...'),
-              word_count: 350,
-              estimated_reading_time: 120,
+              complexity_analysis: getTextComplexityEngine().analyzeComplexity(passageText),
+              word_count: passageText.split(/\s+/).length,
+              estimated_reading_time: Math.ceil(passageText.split(/\s+/).length / 250 * 60),
               topic_tags: ['technology', 'education']
             }
           ];

@@ -525,7 +525,9 @@ export class QuestionGeneratorEngine {
 
     // Generate question based on sentence content
     const keyInfo = this.extractKeyInformation(targetSentence, level);
-    const question_text = `According to the passage, ${keyInfo.question}?`;
+    const question_text = keyInfo.question
+      ? `According to the passage, ${keyInfo.question}?`
+      : 'What information is stated in the passage?';
 
     // Generate plausible distractors
     const correct_answer = keyInfo.answer;
