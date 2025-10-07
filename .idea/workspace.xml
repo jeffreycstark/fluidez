@@ -6,19 +6,6 @@
   <component name="ChangeListManager">
     <list default="true" id="8b44700a-43a3-44e5-b388-8456ffada452" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/package-lock.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/package.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/src/lib/__tests__/questionGenerator.test.ts" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/src/lib/__tests__/questionGenerator.test.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/src/lib/cefrEngine.ts" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/src/lib/cefrEngine.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/src/lib/questionGenerator.ts" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/src/lib/questionGenerator.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/src/lib/textComplexityEngine.test.ts" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/src/lib/textComplexityEngine.test.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/src/machines/adaptiveReadingMachine.test.ts" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/src/machines/adaptiveReadingMachine.test.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/src/machines/adaptiveReadingMachine.ts" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/src/machines/adaptiveReadingMachine.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/src/machines/adaptiveSpeakingMachine.ts" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/src/machines/adaptiveSpeakingMachine.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/src/machines/enhancedSpeakingFlowActions.ts" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/src/machines/enhancedSpeakingFlowActions.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/src/machines/enhancedSpeakingFlowMachine.ts" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/src/machines/enhancedSpeakingFlowMachine.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/src/machines/placementTestMachine.ts" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/src/machines/placementTestMachine.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/fluidez-svelte/src/machines/speakingFlowMachine.ts" beforeDir="false" afterPath="$PROJECT_DIR$/fluidez-svelte/src/machines/speakingFlowMachine.ts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -137,7 +124,7 @@
       <workItem from="1758965191679" duration="596000" />
       <workItem from="1759763527764" duration="3933000" />
       <workItem from="1759778272584" duration="608000" />
-      <workItem from="1759781637824" duration="5389000" />
+      <workItem from="1759781637824" duration="8875000" />
     </task>
     <servers />
   </component>
