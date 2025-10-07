@@ -14,7 +14,7 @@
  */
 
 import { createMachine, assign } from 'xstate';
-import { TextComplexity, CEFRLevel, getTextComplexityEngine } from '../lib/textComplexityEngine';
+import { getTextComplexityEngine, type TextComplexity, type CEFRLevel } from '../lib/textComplexityEngine';
 
 // ===========================
 // Type Definitions
@@ -332,8 +332,12 @@ function calculateEngagementScore(metrics: ReadingMetrics): number {
 // State Machine Definition
 // ===========================
 
-export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, AdaptiveReadingEvent>({
+export const adaptiveReadingMachine = createMachine({
   id: 'adaptiveReading',
+  types: {} as {
+    context: AdaptiveReadingContext;
+    events: AdaptiveReadingEvent;
+  },
   initial: 'idle',
   context: {
     // Session
@@ -389,16 +393,16 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
       on: {
         START_ASSESSMENT: {
           target: 'initializing',
-          actions: assign({
-            learner_id: (_, event) => event.learner_id,
-            target_cefr_level: (_, event) => event.target_level || 'B1',
-            session_id: () => `session_${Date.now()}`
-          })
+          actions: assign(({ event }) => ({
+            learner_id: event.learner_id,
+            target_cefr_level: event.target_level || 'B1',
+            session_id: `session_${Date.now()}`
+          }))
         },
 
         RESUME_SESSION: {
           target: 'resumingSession',
-          actions: assign((context, event) => ({
+          actions: assign(({ context, event }) => ({
             ...context,
             ...event.session_data
           }))
@@ -409,7 +413,7 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
     initializing: {
       entry: [
         // Initialize learner profile and difficulty bounds
-        assign((context) => {
+        assign(({ context }) => {
           const cefrLevelMap: Record<CEFRLevel, number> = {
             'A1': 0.2, 'A2': 0.3, 'B1': 0.5, 'B2': 0.7, 'C1': 0.8, 'C2': 0.9
           };
@@ -428,14 +432,11 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
       ],
 
       on: {
-        CONTINUE: {
-          target: 'selectingPassage'
-        },
         ERROR_OCCURRED: {
           target: 'error',
-          actions: assign({
-            error_message: (_, event) => event.error
-          })
+          actions: assign(({ event }) => ({
+            error_message: event.error
+          }))
         }
       },
 
@@ -447,7 +448,7 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
     resumingSession: {
       // Restore session state and continue from where left off
       entry: [
-        assign((context) => ({
+        assign(() => ({
           recovery_data: { recovered_at: Date.now() }
         }))
       ],
@@ -455,12 +456,12 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
       always: [
         {
           target: 'comprehensionTest',
-          guard: (context) => context.comprehension_questions.length > 0 &&
+          guard: ({ context }) => context.comprehension_questions.length > 0 &&
                             context.current_question_index < context.comprehension_questions.length
         },
         {
           target: 'readingPassage',
-          guard: (context) => context.current_passage !== null
+          guard: ({ context }) => context.current_passage !== null
         },
         {
           target: 'selectingPassage'
@@ -470,7 +471,7 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
 
     selectingPassage: {
       entry: [
-        assign((context) => {
+        assign(({ context }) => {
           // Mock passage selection - in production, fetch from database
           const mockPassages: ReadingPassage[] = [
             {
@@ -502,52 +503,52 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
       always: [
         {
           target: 'readingPassage',
-          guard: (context) => context.current_passage !== null
+          guard: ({ context }) => context.current_passage !== null
         },
         {
           target: 'error',
-          actions: assign({
-            error_message: () => 'No suitable passages available'
-          })
+          actions: assign(() => ({
+            error_message: 'No suitable passages available'
+          }))
         }
       ],
 
       on: {
         PASSAGE_SELECTED: {
           target: 'readingPassage',
-          actions: assign({
-            current_passage: (_, event) => event.passage
-          })
+          actions: assign(({ event }) => ({
+            current_passage: event.passage
+          }))
         }
       }
     },
 
     readingPassage: {
       entry: [
-        assign({
-          reading_start_time: () => Date.now()
-        })
+        assign(() => ({
+          reading_start_time: Date.now()
+        }))
       ],
 
       on: {
         START_READING: {
-          actions: assign({
-            reading_start_time: (_, event) => event.timestamp
-          })
+          actions: assign(({ event }) => ({
+            reading_start_time: event.timestamp
+          }))
         },
 
         READING_METRICS_UPDATE: {
-          actions: assign({
-            reading_metrics: (context, event) => ({
+          actions: assign(({ context, event }) => ({
+            reading_metrics: {
               ...context.reading_metrics,
               ...event.metrics
-            })
-          })
+            }
+          }))
         },
 
         FINISH_READING: {
           target: 'generatingQuestions',
-          actions: assign((context, event) => {
+          actions: assign(({ context, event }) => {
             const engagement = calculateEngagementScore(event.metrics);
 
             return {
@@ -564,7 +565,7 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
 
     generatingQuestions: {
       entry: [
-        assign((context) => {
+        assign(({ context }) => {
           if (!context.current_passage) return {};
 
           const questions = generateComprehensionQuestions(
@@ -588,25 +589,25 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
       on: {
         QUESTIONS_GENERATED: {
           target: 'comprehensionTest',
-          actions: assign({
-            comprehension_questions: (_, event) => event.questions,
-            current_question_index: () => 0
-          })
+          actions: assign(({ event }) => ({
+            comprehension_questions: event.questions,
+            current_question_index: 0
+          }))
         }
       }
     },
 
     comprehensionTest: {
       entry: [
-        assign({
-          question_start_time: () => Date.now()
-        })
+        assign(() => ({
+          question_start_time: Date.now()
+        }))
       ],
 
       on: {
         ANSWER_SUBMITTED: {
           target: 'evaluatingResponse',
-          actions: assign((context, event) => {
+          actions: assign(({ context, event }) => {
             const currentQuestion = context.comprehension_questions[context.current_question_index];
             const isCorrect = event.answer === currentQuestion?.correct_answer;
 
@@ -640,7 +641,7 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
     evaluatingResponse: {
       entry: [
         // Update performance metrics
-        assign((context) => {
+        assign(({ context }) => {
           const performance = context.session_performance;
           const accuracy = performance.questions_attempted > 0
             ? performance.questions_correct / performance.questions_attempted
@@ -662,7 +663,7 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
       always: [
         {
           target: 'adaptingDifficulty',
-          guard: (context) => {
+          guard: ({ context }) => {
             // Trigger adaptation after every 3 questions or low performance
             return context.session_performance.questions_attempted % 3 === 0 ||
                    context.session_performance.accuracy_rate < 0.5;
@@ -670,7 +671,7 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
         },
         {
           target: 'nextQuestion',
-          guard: (context) => context.current_question_index < context.comprehension_questions.length - 1
+          guard: ({ context }) => context.current_question_index < context.comprehension_questions.length - 1
         },
         {
           target: 'assessmentComplete'
@@ -680,10 +681,10 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
 
     nextQuestion: {
       entry: [
-        assign({
-          current_question_index: (context) => context.current_question_index + 1,
-          question_start_time: () => Date.now()
-        })
+        assign(({ context }) => ({
+          current_question_index: context.current_question_index + 1,
+          question_start_time: Date.now()
+        }))
       ],
 
       always: 'comprehensionTest'
@@ -691,7 +692,7 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
 
     adaptingDifficulty: {
       entry: [
-        assign((context) => {
+        assign(({ context }) => {
           const newDifficulty = calculateAdaptiveDifficulty(
             context.current_difficulty,
             context.session_performance,
@@ -726,7 +727,7 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
       always: [
         {
           target: 'nextQuestion',
-          guard: (context) => context.current_question_index < context.comprehension_questions.length - 1
+          guard: ({ context }) => context.current_question_index < context.comprehension_questions.length - 1
         },
         {
           target: 'assessmentComplete'
@@ -742,7 +743,7 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
     assessmentComplete: {
       entry: [
         // Calculate final improvement score
-        assign((context) => {
+        assign(({ context }) => {
           const initialDifficulty = context.session_performance.difficulty_progression[0] || context.current_difficulty;
           const finalDifficulty = context.current_difficulty;
           const improvement = finalDifficulty - initialDifficulty;
@@ -779,9 +780,9 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
       type: 'final',
       entry: [
         // Save session data
-        assign({
-          recovery_data: () => null // Clear recovery data on normal end
-        })
+        assign(() => ({
+          recovery_data: null // Clear recovery data on normal end
+        }))
       ]
     }
   },
@@ -790,25 +791,25 @@ export const adaptiveReadingMachine = createMachine<AdaptiveReadingContext, Adap
   on: {
     ERROR_OCCURRED: {
       target: '.error',
-      actions: assign({
-        error_message: (_, event) => event.error,
-        recovery_data: (context) => ({
+      actions: assign(({ context, event }) => ({
+        error_message: event.error,
+        recovery_data: {
           state_snapshot: context,
           timestamp: Date.now()
-        })
-      })
+        }
+      }))
     },
 
     EMERGENCY_SAVE: {
       actions: [
         // Save current state for recovery
-        assign({
-          recovery_data: (context) => ({
+        assign(({ context }) => ({
+          recovery_data: {
             emergency_save: true,
             timestamp: Date.now(),
             context_snapshot: context
-          })
-        })
+          }
+        }))
       ]
     }
   }

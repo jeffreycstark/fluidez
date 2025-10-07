@@ -1,6 +1,6 @@
 import { createMachine, assign } from 'xstate';
-import { NLPMetrics } from '../lib/realtimeSubscriptionMinimal';
-import { evaluateRules, generateAdaptiveItems, AdaptiveItem } from '../lib/adaptiveRules';
+import type { NLPMetrics } from '../lib/realtimeSubscriptionMinimal';
+import { evaluateRules, generateAdaptiveItems, type AdaptiveItem } from '../lib/adaptiveRules';
 
 interface AdaptiveSpeakingContext {
   attemptId?: string;
@@ -30,8 +30,12 @@ type AdaptiveSpeakingEvent =
   | { type: 'CONTINUE' }
   | { type: 'FINISH' };
 
-export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, AdaptiveSpeakingEvent>({
+export const adaptiveSpeakingMachine = createMachine({
   id: 'adaptiveSpeaking',
+  types: {} as {
+    context: AdaptiveSpeakingContext;
+    events: AdaptiveSpeakingEvent;
+  },
   initial: 'idle',
   context: {
     adaptiveItems: [],
@@ -44,9 +48,9 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
       on: {
         START: {
           target: 'intro',
-          actions: assign({
-            attemptId: (_, event) => event.attemptId
-          })
+          actions: assign(({ event }) => ({
+            attemptId: event.attemptId
+          }))
         }
       }
     },
@@ -61,9 +65,9 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
       on: {
         RECORDING_COMPLETE: {
           target: 'processingMetrics',
-          actions: assign({
-            pauseRatio: (_, event) => event.pauseRatio,
-            recordings: (context, event) => [
+          actions: assign(({ context, event }) => ({
+            pauseRatio: event.pauseRatio,
+            recordings: [
               ...context.recordings,
               {
                 stage: 'initial',
@@ -72,7 +76,7 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
                 transcript: event.transcript
               }
             ]
-          })
+          }))
         }
       }
     },
@@ -82,9 +86,9 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
       on: {
         NLP_METRICS_RECEIVED: {
           target: 'evaluatingRules',
-          actions: assign({
-            nlpMetrics: (_, event) => event.metrics
-          })
+          actions: assign(({ event }) => ({
+            nlpMetrics: event.metrics
+          }))
         }
       },
       after: {
@@ -93,7 +97,7 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
     },
 
     evaluatingRules: {
-      entry: assign((context) => {
+      entry: assign(({ context }) => {
         if (!context.nlpMetrics) {
           return { adaptiveItems: [] };
         }
@@ -106,7 +110,7 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
         );
 
         return {
-          triggeredRules: triggeredRules.map(r => r.id),
+          triggeredRules: triggeredRules.map((r: { id: string }) => r.id),
           adaptiveItems: items,
           currentItemIndex: 0
         };
@@ -114,7 +118,7 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
       always: [
         {
           target: 'synonymNudge',
-          cond: (context) => {
+          guard: ({ context }) => {
             // Check if "good" was repeated 3+ times
             const goodCount = context.nlpMetrics?.word_frequency?.['good'] || 0;
             return goodCount >= 3;
@@ -122,7 +126,7 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
         },
         {
           target: 'adaptiveItem',
-          cond: (context) => context.adaptiveItems.length > 0
+          guard: ({ context }) => context.adaptiveItems.length > 0
         },
         {
           target: 'mainPractice'
@@ -143,15 +147,15 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
       on: {
         COMPLETE_ADAPTIVE_ITEM: {
           target: 'checkMoreItems',
-          actions: assign({
-            currentItemIndex: (context) => context.currentItemIndex + 1
-          })
+          actions: assign(({ context }) => ({
+            currentItemIndex: context.currentItemIndex + 1
+          }))
         },
         SKIP_ADAPTIVE_ITEM: {
           target: 'checkMoreItems',
-          actions: assign({
-            currentItemIndex: (context) => context.currentItemIndex + 1
-          })
+          actions: assign(({ context }) => ({
+            currentItemIndex: context.currentItemIndex + 1
+          }))
         }
       }
     },
@@ -160,7 +164,7 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
       always: [
         {
           target: 'adaptiveItem',
-          cond: (context) => context.currentItemIndex < context.adaptiveItems.length
+          guard: ({ context }) => context.currentItemIndex < context.adaptiveItems.length
         },
         {
           target: 'mainPractice'
@@ -172,8 +176,8 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
       on: {
         RECORDING_COMPLETE: {
           target: 'secondProcessing',
-          actions: assign({
-            recordings: (context, event) => [
+          actions: assign(({ context, event }) => ({
+            recordings: [
               ...context.recordings,
               {
                 stage: 'main',
@@ -182,7 +186,7 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
                 transcript: event.transcript
               }
             ]
-          })
+          }))
         }
       }
     },
@@ -192,9 +196,9 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
       on: {
         NLP_METRICS_RECEIVED: {
           target: 'evaluatingProgress',
-          actions: assign({
-            nlpMetrics: (_, event) => event.metrics
-          })
+          actions: assign(({ event }) => ({
+            nlpMetrics: event.metrics
+          }))
         }
       },
       after: {
@@ -204,21 +208,6 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
 
     evaluatingProgress: {
       // Check if user improved after adaptive intervention
-      entry: assign((context) => {
-        if (!context.nlpMetrics) {
-          return {};
-        }
-
-        // Compare metrics before and after intervention
-        const improved = context.recordings.length >= 2 &&
-          context.recordings[0].pauseRatio &&
-          context.recordings[1].pauseRatio &&
-          context.recordings[1].pauseRatio < context.recordings[0].pauseRatio;
-
-        return {
-          improvement: improved
-        };
-      }),
       always: 'summary'
     },
 
@@ -237,7 +226,7 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
     // Global event handlers for adaptive triggers
     TRIGGER_SYNONYM_NUDGE: {
       target: '.synonymNudge',
-      actions: assign((context, event) => ({
+      actions: assign(({ context, event }) => ({
         adaptiveItems: [
           ...context.adaptiveItems,
           {
@@ -252,7 +241,7 @@ export const adaptiveSpeakingMachine = createMachine<AdaptiveSpeakingContext, Ad
 
     TRIGGER_GOOD_SYNONYMS: {
       target: '.synonymNudge',
-      actions: assign((context, event) => ({
+      actions: assign(({ event }) => ({
         adaptiveItems: [
           {
             id: 'good_synonyms',

@@ -15,6 +15,9 @@
 
 import { analyzeTextComplexity, type CEFRLevel, type TextComplexity } from './textComplexityEngine';
 
+// Re-export CEFRLevel for convenience
+export type { CEFRLevel };
+
 // ===========================
 // Core Type Definitions
 // ===========================
@@ -630,50 +633,53 @@ export class QuestionGeneratorEngine {
     // Find appropriate vocabulary word to remove
     const vocabTarget = this.identifyVocabularyTarget(targetSentence, level);
 
-    if (!vocabTarget) {
-      // Fallback - find any content word
-      const words = targetSentence.split(/\s+/);
-      const contentWordIndex = words.findIndex(word =>
-        word.length > 4 && !['the', 'and', 'that', 'with', 'have', 'this', 'will', 'your', 'from', 'they', 'know', 'want'].includes(word.toLowerCase())
-      );
-
-      if (contentWordIndex >= 0) {
-        const correctAnswer = words[contentWordIndex];
-        const sentenceWithGap = words.map((word, i) => i === contentWordIndex ? '_____' : word).join(' ');
-
-        return {
-          id: `cv_${index}_${Date.now()}`,
-          type: 'cloze_vocabulary',
-          difficulty_level: level,
-          question_text: `Choose the best word: ${sentenceWithGap}`,
-          correct_answer: correctAnswer,
-          options: this.generateVocabularyOptions(correctAnswer, level),
-          cognitive_load: QUESTION_TEMPLATES.cloze_vocabulary.cognitive_load,
-          educational_objective: 'Test vocabulary in context',
-          passage_reference: {
-            start_index: passage.indexOf(targetSentence),
-            end_index: passage.indexOf(targetSentence) + targetSentence.length,
-            target_text: targetSentence
-          }
-        };
-      }
+    if (vocabTarget) {
+      return {
+        id: `cv_${index}_${Date.now()}`,
+        type: 'cloze_vocabulary',
+        difficulty_level: level,
+        question_text: `Complete the sentence: ${vocabTarget.sentence_with_gap}`,
+        correct_answer: vocabTarget.target_word,
+        options: this.generateVocabularyOptions(vocabTarget.target_word, level),
+        cognitive_load: QUESTION_TEMPLATES.cloze_vocabulary.cognitive_load,
+        educational_objective: 'Test vocabulary knowledge and contextual understanding',
+        passage_reference: {
+          start_index: passage.indexOf(targetSentence),
+          end_index: passage.indexOf(targetSentence) + targetSentence.length,
+          target_text: targetSentence
+        }
+      };
     }
 
-    return {
-      id: `cv_${index}_${Date.now()}`,
-      type: 'cloze_vocabulary',
-      difficulty_level: level,
-      question_text: `Complete the sentence: ${vocabTarget.sentence_with_gap}`,
-      correct_answer: vocabTarget.target_word,
-      options: this.generateVocabularyOptions(vocabTarget.target_word, level),
-      cognitive_load: QUESTION_TEMPLATES.cloze_vocabulary.cognitive_load,
-      educational_objective: 'Test vocabulary knowledge and contextual understanding',
-      passage_reference: {
-        start_index: passage.indexOf(targetSentence),
-        end_index: passage.indexOf(targetSentence) + targetSentence.length,
-        target_text: targetSentence
-      }
-    };
+    // Fallback - find any content word
+    const words = targetSentence.split(/\s+/);
+    const contentWordIndex = words.findIndex(word =>
+      word.length > 4 && !['the', 'and', 'that', 'with', 'have', 'this', 'will', 'your', 'from', 'they', 'know', 'want'].includes(word.toLowerCase())
+    );
+
+    if (contentWordIndex >= 0) {
+      const correctAnswer = words[contentWordIndex];
+      const sentenceWithGap = words.map((word, i) => i === contentWordIndex ? '_____' : word).join(' ');
+
+      return {
+        id: `cv_${index}_${Date.now()}`,
+        type: 'cloze_vocabulary',
+        difficulty_level: level,
+        question_text: `Choose the best word: ${sentenceWithGap}`,
+        correct_answer: correctAnswer,
+        options: this.generateVocabularyOptions(correctAnswer, level),
+        cognitive_load: QUESTION_TEMPLATES.cloze_vocabulary.cognitive_load,
+        educational_objective: 'Test vocabulary in context',
+        passage_reference: {
+          start_index: passage.indexOf(targetSentence),
+          end_index: passage.indexOf(targetSentence) + targetSentence.length,
+          target_text: targetSentence
+        }
+      };
+    }
+
+    // Final fallback
+    throw new Error(`Unable to generate vocabulary cloze question for sentence: "${targetSentence}"`);
   }
 
   /**

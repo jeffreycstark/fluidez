@@ -5,8 +5,7 @@
  * Handles integration with FluencyAnalyzer, CEFREngine, and database persistence.
  */
 
-import { ActionFunction } from 'xstate';
-import { EnhancedSpeakingContext, EnhancedSpeakingEvent } from './enhancedSpeakingFlowMachine';
+import type { EnhancedSpeakingContext, EnhancedSpeakingEvent } from './enhancedSpeakingFlowMachine';
 import { FluencyAnalyzer, createFluencyAnalyzer, integrateWithEnhancedRecorder } from '../lib/fluencyAnalysis';
 import { CEFREngine } from '../lib/cefrEngine';
 import { saveAttempt, logEvent } from '../lib/supabase';
@@ -14,119 +13,126 @@ import { saveAttempt, logEvent } from '../lib/supabase';
 /**
  * Initialize session with fluency analyzer and learner profile
  */
-export const initializeSession: ActionFunction<EnhancedSpeakingContext, EnhancedSpeakingEvent> =
-  (context, event) => {
-    if (event.type !== 'START_SESSION') return;
+export const initializeSession = ({ context, event }: { context: EnhancedSpeakingContext; event: EnhancedSpeakingEvent }) => {
+  if (event.type !== 'START_SESSION') return;
 
-    setTimeout(async () => {
-      try {
-        // Create attempt in database
-        const attempt = await saveAttempt({
-          learner_id: event.learnerId,
-          started_at: new Date().toISOString(),
-          meta: {
-            session_type: 'enhanced_speaking_flow',
-            target_level: event.targetLevel,
-            analysis_enabled: context.analysisEnabled
-          }
-        });
-
-        // Initialize fluency analyzer if not provided
-        let fluencyAnalyzer = context.fluencyAnalyzer;
-        if (!fluencyAnalyzer && context.analysisEnabled) {
-          fluencyAnalyzer = createFluencyAnalyzer();
+  setTimeout(async () => {
+    try {
+      // Create attempt in database
+      const attempt = await saveAttempt({
+        learner_id: event.learnerId,
+        started_at: new Date().toISOString(),
+        meta: {
+          session_type: 'enhanced_speaking_flow',
+          target_level: event.targetLevel,
+          analysis_enabled: context.analysisEnabled
         }
+      });
 
-        // Determine current level (would typically load from learner profile)
-        const currentLevel = event.targetLevel || 'B1'; // Fallback to B1
+      // Initialize fluency analyzer if not provided
+      let fluencyAnalyzer = context.fluencyAnalyzer;
+      if (!fluencyAnalyzer && context.analysisEnabled) {
+        fluencyAnalyzer = createFluencyAnalyzer();
+      }
 
-        // Log initialization event
-        if (attempt.id) {
-          await logEvent(attempt.id, 'session_initialized', {
+      // Determine current level (would typically load from learner profile)
+      const currentLevel = event.targetLevel || 'B1'; // Fallback to B1
+
+      // Log initialization event
+      if (attempt.id) {
+        await logEvent({
+          attempt_id: attempt.id,
+          t: 0,
+          type: 'session_initialized',
+          payload: {
             target_level: event.targetLevel,
             analysis_enabled: context.analysisEnabled,
             coaching_sensitivity: context.coachingSensitivity
-          });
-        }
-
-        // Send success event to machine
-        const machine = (globalThis as any).enhancedSpeakingFlowService;
-        if (machine) {
-          machine.send({
-            type: 'INITIALIZE_COMPLETE',
-            currentLevel
-          });
-        }
-
-      } catch (error) {
-        console.error('Session initialization failed:', error);
-        const machine = (globalThis as any).enhancedSpeakingFlowService;
-        if (machine) {
-          machine.send({
-            type: 'INITIALIZATION_FAILED',
-            error: error instanceof Error ? error.message : 'Unknown initialization error'
-          });
-        }
+          }
+        });
       }
-    }, 100); // Small delay to ensure machine is ready
-  };
+
+      // Send success event to machine
+      const machine = (globalThis as any).enhancedSpeakingFlowService;
+      if (machine) {
+        machine.send({
+          type: 'INITIALIZE_COMPLETE',
+          currentLevel
+        });
+      }
+
+    } catch (error) {
+      console.error('Session initialization failed:', error);
+      const machine = (globalThis as any).enhancedSpeakingFlowService;
+      if (machine) {
+        machine.send({
+          type: 'INITIALIZATION_FAILED',
+          error: error instanceof Error ? error.message : 'Unknown initialization error'
+        });
+      }
+    }
+  }, 100); // Small delay to ensure machine is ready
+};
 
 /**
  * Display comprehensive results with progress and recommendations
  */
-export const displayResults: ActionFunction<EnhancedSpeakingContext, EnhancedSpeakingEvent> =
-  (context) => {
-    setTimeout(async () => {
-      try {
-        // Log final results to database
-        if (context.attemptId) {
-          await logEvent(context.attemptId, 'session_completed', {
+export const displayResults = ({ context }: { context: EnhancedSpeakingContext; event: EnhancedSpeakingEvent }) => {
+  setTimeout(async () => {
+    try {
+      // Log final results to database
+      if (context.attemptId) {
+        await logEvent({
+          attempt_id: context.attemptId,
+          t: Math.floor((Date.now() - new Date(context.sessionAnalytics.totalRecordingTime).getTime()) / 1000),
+          type: 'session_completed',
+          payload: {
             total_phases: Object.keys(context.phaseProgress).length,
             completed_phases: Object.values(context.phaseProgress).filter(p => p === 'completed').length,
             total_interventions: context.coachingHistory.length,
             final_assessment: context.finalAssessment,
             session_analytics: context.sessionAnalytics
-          });
+          }
+        });
 
-          // Update attempt with completion time
-          // Note: Would need to implement updateAttempt function
-          console.log('Session completed successfully:', {
-            attemptId: context.attemptId,
-            finalLevel: context.finalAssessment?.level,
-            interventionCount: context.coachingHistory.length,
-            achievements: context.sessionAnalytics.achievements
-          });
-        }
-
-        // Generate progress report
-        const progressReport = generateProgressReport(context);
-        console.log('Progress Report:', progressReport);
-
-      } catch (error) {
-        console.error('Error displaying results:', error);
+        // Update attempt with completion time
+        // Note: Would need to implement updateAttempt function
+        console.log('Session completed successfully:', {
+          attemptId: context.attemptId,
+          finalLevel: context.finalAssessment?.level,
+          interventionCount: context.coachingHistory.length,
+          achievements: context.sessionAnalytics.achievements
+        });
       }
-    }, 100);
-  };
+
+      // Generate progress report
+      const progressReport = generateProgressReport(context);
+      console.log('Progress Report:', progressReport);
+
+    } catch (error) {
+      console.error('Error displaying results:', error);
+    }
+  }, 100);
+};
 
 /**
  * Cleanup session resources
  */
-export const cleanupSession: ActionFunction<EnhancedSpeakingContext, EnhancedSpeakingEvent> =
-  (context) => {
-    // Stop fluency analyzer if running
-    if (context.fluencyAnalyzer) {
-      context.fluencyAnalyzer.stopRealTimeAnalysis();
-    }
+export const cleanupSession = ({ context }: { context: EnhancedSpeakingContext; event: EnhancedSpeakingEvent }) => {
+  // Stop fluency analyzer if running
+  if (context.fluencyAnalyzer) {
+    context.fluencyAnalyzer.stopRealTimeAnalysis();
+  }
 
-    // Clear global references
-    delete (globalThis as any).enhancedSpeakingFlowService;
+  // Clear global references
+  delete (globalThis as any).enhancedSpeakingFlowService;
 
-    console.log('Session cleanup completed:', {
-      attemptId: context.attemptId,
-      totalRecordingTime: context.sessionAnalytics.totalRecordingTime,
-      interventionCount: context.sessionAnalytics.interventionCount
-    });
-  };
+  console.log('Session cleanup completed:', {
+    attemptId: context.attemptId,
+    totalRecordingTime: context.sessionAnalytics.totalRecordingTime,
+    interventionCount: context.sessionAnalytics.interventionCount
+  });
+};
 
 /**
  * Generate comprehensive progress report

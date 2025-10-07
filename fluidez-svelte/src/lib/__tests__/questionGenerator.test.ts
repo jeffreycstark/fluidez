@@ -824,6 +824,12 @@ describe('Helper Functions', () => {
 // ===========================
 
 describe('Educational Validation', () => {
+  let engine: QuestionGeneratorEngine;
+
+  beforeEach(() => {
+    engine = new QuestionGeneratorEngine('comprehensive');
+  });
+
   it('should generate educationally sound questions', async () => {
     const request: QuestionGenerationRequest = {
       passage: SAMPLE_PASSAGES.B2,
@@ -897,6 +903,12 @@ describe('Educational Validation', () => {
 // ===========================
 
 describe('Stress Tests', () => {
+  let engine: QuestionGeneratorEngine;
+
+  beforeEach(() => {
+    engine = new QuestionGeneratorEngine('comprehensive');
+  });
+
   it('should handle multiple concurrent generation requests', async () => {
     const promises = Array.from({ length: 5 }, (_, i) => {
       const request: QuestionGenerationRequest = {

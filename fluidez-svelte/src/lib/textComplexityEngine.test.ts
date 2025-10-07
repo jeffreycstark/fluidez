@@ -13,6 +13,7 @@ import {
   type TextComplexity,
   CEFR_CHARACTERISTICS
 } from './textComplexityEngine';
+import './test-utils'; // Load custom matchers
 
 describe('TextComplexityEngine', () => {
   let engine: TextComplexityEngine;
@@ -390,37 +391,6 @@ describe('TextComplexityEngine', () => {
       expect(stats.cacheSize).toBeGreaterThan(0);
     });
   });
-});
-
-// ===========================
-// Custom Test Matchers
-// ===========================
-
-declare global {
-  namespace Vi {
-    interface Assertion<T = any> {
-      toBeBetween(min: number, max: number): T;
-      toBeOneOf(values: any[]): T;
-    }
-  }
-}
-
-// Custom matchers for better test readability
-expect.extend({
-  toBeBetween(received: number, min: number, max: number) {
-    const pass = received >= min && received <= max;
-    return {
-      message: () => `expected ${received} to be between ${min} and ${max}`,
-      pass
-    };
-  },
-  toBeOneOf(received: any, values: any[]) {
-    const pass = values.includes(received);
-    return {
-      message: () => `expected ${received} to be one of ${values.join(', ')}`,
-      pass
-    };
-  }
 });
 
 // ===========================

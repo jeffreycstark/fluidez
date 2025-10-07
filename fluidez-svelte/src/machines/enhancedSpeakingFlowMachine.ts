@@ -13,10 +13,12 @@
  * - Robust error handling and graceful degradation
  */
 
-import { createMachine, assign, createActor, ActorRefFrom } from 'xstate';
-import { FluencyAnalyzer, FluencyMetrics, RealTimeFluencyState, InterventionTrigger } from '../lib/fluencyAnalysis';
-import { CEFREngine, CEFRLevel, CEFRAssessment, CEFRSkillScore } from '../lib/cefrEngine';
-import { NLPMetrics } from '../lib/realtimeSubscription';
+import { createMachine, assign, createActor, type ActorRefFrom } from 'xstate';
+import { FluencyAnalyzer } from '../lib/fluencyAnalysis';
+import type { FluencyMetrics, RealTimeFluencyState, InterventionTrigger } from '../lib/fluencyAnalysis';
+import { CEFREngine } from '../lib/cefrEngine';
+import type { CEFRLevel, CEFRAssessment, CEFRSkillScore } from '../lib/cefrEngine';
+import type { NLPMetrics } from '../lib/realtimeSubscription';
 
 // ===== TYPE DEFINITIONS =====
 
@@ -192,7 +194,7 @@ const getNextPhase = (currentPhase: SpeakingPhase): SpeakingPhase | null => {
 
 // ===== GUARDS =====
 
-const shouldTriggerIntervention = (context: EnhancedSpeakingContext, event: any): boolean => {
+const shouldTriggerIntervention = ({ context, event }: { context: EnhancedSpeakingContext; event: EnhancedSpeakingEvent }): boolean => {
   if (!context.analysisEnabled || context.fallbackMode) return false;
   if (context.currentPhase === 'warmup') return false; // No interruptions during warmup
   if (context.currentPhase === 'assessment') return false; // No interruptions during assessment
@@ -202,245 +204,256 @@ const shouldTriggerIntervention = (context: EnhancedSpeakingContext, event: any)
   if (now - context.interventionCooldown < minCooldown) return false;
 
   const threshold = getCoachingSensitivityThreshold(context.coachingSensitivity);
-  const triggerPriority = event.trigger?.priority || 0;
+  const triggerEvent = event as Extract<EnhancedSpeakingEvent, { type: 'INTERVENTION_TRIGGERED' }>;
+  const triggerPriority = triggerEvent.trigger?.priority || 0;
 
   return triggerPriority >= threshold * 10; // Convert to 1-10 scale
 };
 
-const canProceedToNextPhase = (context: EnhancedSpeakingContext): boolean => {
+const canProceedToNextPhase = ({ context }: { context: EnhancedSpeakingContext }): boolean => {
   return context.phaseProgress[context.currentPhase] === 'completed';
 };
 
-const hasMorePhases = (context: EnhancedSpeakingContext): boolean => {
+const hasMorePhases = ({ context }: { context: EnhancedSpeakingContext }): boolean => {
   return getNextPhase(context.currentPhase) !== null;
 };
 
-const shouldEnableFallbackMode = (context: EnhancedSpeakingContext): boolean => {
+const shouldEnableFallbackMode = ({ context }: { context: EnhancedSpeakingContext }): boolean => {
   return context.errors.length > 2 || context.retryCount > 3;
 };
 
 // ===== ACTIONS =====
 
-const assignSessionData = assign({
-  attemptId: (_, event) => event.type === 'START_SESSION' ? event.attemptId : undefined,
-  learnerId: (_, event) => event.type === 'START_SESSION' ? event.learnerId : undefined,
-  targetLevel: (_, event) => event.type === 'START_SESSION' ? event.targetLevel : undefined
-});
-
-const updateCurrentLevel = assign({
-  currentLevel: (_, event) => event.type === 'INITIALIZE_COMPLETE' ? event.currentLevel : undefined
-});
-
-const startPhaseRecording = assign({
-  currentPhase: (_, event) => event.type === 'BEGIN_RECORDING' ? event.phase : 'warmup',
-  phaseProgress: (context, event) => ({
-    ...context.phaseProgress,
-    [event.type === 'BEGIN_RECORDING' ? event.phase : 'warmup']: 'recording' as const
-  })
-});
-
-const completeRecording = assign({
-  recordings: (context, event) => {
-    if (event.type !== 'RECORDING_COMPLETE') return context.recordings;
-    return [...context.recordings, {
-      ...event.data,
-      timestamp: new Date().toISOString()
-    }];
-  },
-  phaseProgress: (context, event) => {
-    if (event.type !== 'RECORDING_COMPLETE') return context.phaseProgress;
+const assignSessionData = assign(({ event }) => {
+  if (event.type === 'START_SESSION') {
     return {
-      ...context.phaseProgress,
-      [event.data.phase]: 'completed' as const
-    };
-  },
-  sessionAnalytics: (context, event) => {
-    if (event.type !== 'RECORDING_COMPLETE') return context.sessionAnalytics;
-    return {
-      ...context.sessionAnalytics,
-      totalRecordingTime: context.sessionAnalytics.totalRecordingTime + event.data.duration
+      attemptId: event.attemptId,
+      learnerId: event.learnerId,
+      targetLevel: event.targetLevel
     };
   }
+  return {};
 });
 
-const updateFluencyMetrics = assign({
-  recordings: (context, event) => {
-    if (event.type !== 'FLUENCY_ANALYSIS_COMPLETE') return context.recordings;
-    return context.recordings.map(recording =>
+const updateCurrentLevel = assign(({ event }) => {
+  if (event.type === 'INITIALIZE_COMPLETE') {
+    return { currentLevel: event.currentLevel };
+  }
+  return {};
+});
+
+const startPhaseRecording = assign(({ context, event }) => {
+  if (event.type === 'BEGIN_RECORDING') {
+    return {
+      currentPhase: event.phase,
+      phaseProgress: {
+        ...context.phaseProgress,
+        [event.phase]: 'recording' as const
+      }
+    };
+  }
+  return {};
+});
+
+const completeRecording = assign(({ context, event }) => {
+  if (event.type !== 'RECORDING_COMPLETE') return {};
+  return {
+    recordings: [...context.recordings, {
+      ...event.data,
+      timestamp: new Date().toISOString()
+    }],
+    phaseProgress: {
+      ...context.phaseProgress,
+      [event.data.phase]: 'completed' as const
+    },
+    sessionAnalytics: {
+      ...context.sessionAnalytics,
+      totalRecordingTime: context.sessionAnalytics.totalRecordingTime + event.data.duration
+    }
+  };
+});
+
+const updateFluencyMetrics = assign(({ context, event }) => {
+  if (event.type !== 'FLUENCY_ANALYSIS_COMPLETE') return {};
+
+  // Convert fluency metrics to CEFR skill score
+  const cefrCompatibleMetrics = context.fluencyAnalyzer?.getCEFRFluencyAssessment(event.metrics);
+  const skillScore = CEFREngine.assessSpeakingSkill(cefrCompatibleMetrics || {});
+
+  return {
+    recordings: context.recordings.map((recording: RecordingData) =>
       recording.phase === event.phase
         ? { ...recording, fluencyMetrics: event.metrics }
         : recording
-    );
-  },
-  skillAssessments: (context, event) => {
-    if (event.type !== 'FLUENCY_ANALYSIS_COMPLETE') return context.skillAssessments;
-
-    // Convert fluency metrics to CEFR skill score
-    const cefrCompatibleMetrics = context.fluencyAnalyzer?.getCEFRFluencyAssessment(event.metrics);
-    const skillScore = CEFREngine.assessSpeakingSkill(cefrCompatibleMetrics || {});
-
-    return {
+    ),
+    skillAssessments: {
       ...context.skillAssessments,
       [event.phase]: skillScore
-    };
+    }
+  };
+});
+
+const updateRealtimeState = assign(({ event }) => {
+  if (event.type === 'REALTIME_STATE_UPDATE') {
+    return { realtimeState: event.state };
   }
+  return {};
 });
 
-const updateRealtimeState = assign({
-  realtimeState: (_, event) => event.type === 'REALTIME_STATE_UPDATE' ? event.state : undefined
-});
+const triggerCoachingIntervention = assign(({ event }) => {
+  if (event.type !== 'INTERVENTION_TRIGGERED') return {};
 
-const triggerCoachingIntervention = assign({
-  pendingIntervention: (context, event) => {
-    if (event.type !== 'INTERVENTION_TRIGGERED') return context.pendingIntervention;
-
-    return {
+  return {
+    pendingIntervention: {
       id: `intervention_${Date.now()}`,
       type: event.trigger.type,
       trigger: event.trigger,
       phase: event.phase,
       timestamp: new Date().toISOString(),
-      userResponse: 'completed' // Will be updated based on user action
-    };
-  },
-  interventionCooldown: () => Date.now()
+      userResponse: 'completed' as const // Will be updated based on user action
+    },
+    interventionCooldown: Date.now()
+  };
 });
 
-const completeCoachingIntervention = assign({
-  coachingHistory: (context, event) => {
-    if (!context.pendingIntervention) return context.coachingHistory;
+const completeCoachingIntervention = assign(({ context, event }) => {
+  if (!context.pendingIntervention) return {};
 
-    const response = event.type === 'COACHING_COMPLETED' ? 'completed' :
-                    event.type === 'COACHING_SKIPPED' ? 'skipped' : 'dismissed';
+  const response = event.type === 'COACHING_COMPLETED' ? 'completed' :
+                  event.type === 'COACHING_SKIPPED' ? 'skipped' : 'dismissed';
 
-    return [...context.coachingHistory, {
+  return {
+    coachingHistory: [...context.coachingHistory, {
       ...context.pendingIntervention,
-      userResponse: response as any
-    }];
-  },
-  pendingIntervention: () => undefined,
-  sessionAnalytics: (context) => ({
-    ...context.sessionAnalytics,
-    interventionCount: context.sessionAnalytics.interventionCount + 1
-  })
+      userResponse: response as 'completed' | 'skipped' | 'dismissed'
+    }],
+    pendingIntervention: undefined,
+    sessionAnalytics: {
+      ...context.sessionAnalytics,
+      interventionCount: context.sessionAnalytics.interventionCount + 1
+    }
+  };
 });
 
-const advanceToNextPhase = assign({
-  currentPhase: (context) => getNextPhase(context.currentPhase) || context.currentPhase
+const advanceToNextPhase = assign(({ context }) => ({
+  currentPhase: getNextPhase(context.currentPhase) || context.currentPhase
+}));
+
+const calculateFinalAssessment = assign(({ context }) => {
+  if (!context.learnerId) return {};
+
+  // Create skill scores from phase assessments
+  const assessments = Object.values(context.skillAssessments).filter((a): a is CEFRSkillScore => a !== undefined);
+  const speakingScore: CEFRSkillScore = {
+    score: assessments.reduce((sum: number, assessment: CEFRSkillScore) =>
+      sum + (assessment.score || 0), 0) / (assessments.length || 1),
+    confidence: assessments.reduce((sum: number, assessment: CEFRSkillScore) =>
+      sum + (assessment.confidence || 0), 0) / (assessments.length || 1),
+    evidence_count: assessments.length,
+    raw_metrics: {}
+  };
+
+  const skillScores = {
+    speaking: speakingScore,
+    listening: { score: 0.5, confidence: 0.1, evidence_count: 0 }, // Would be assessed separately
+    reading: { score: 0.5, confidence: 0.1, evidence_count: 0 },   // Would be assessed separately
+    writing: { score: 0.5, confidence: 0.1, evidence_count: 0 }    // Would be assessed separately
+  };
+
+  const { level, confidence } = CEFREngine.calculateOverallLevel(skillScores);
+
+  const assessment: CEFRAssessment = {
+    learner_id: context.learnerId,
+    level,
+    confidence,
+    skill_scores: skillScores,
+    evidence: context.recordings.map((recording: RecordingData) => ({
+      type: `speaking_${recording.phase}`,
+      task_id: recording.storageKey,
+      score: context.skillAssessments[recording.phase]?.score || 0.5,
+      metrics: context.skillAssessments[recording.phase]?.raw_metrics || {},
+      timestamp: recording.timestamp,
+      weight: recording.phase === 'assessment' ? 2.0 : 1.0
+    })),
+    assessment_type: 'progress',
+    assessed_at: new Date().toISOString()
+  };
+
+  return { finalAssessment: assessment };
 });
 
-const calculateFinalAssessment = assign({
-  finalAssessment: (context) => {
-    if (!context.learnerId) return undefined;
+const updateSessionAnalytics = assign(({ context }) => {
+  const interventionTypes = context.coachingHistory.map((i: CoachingIntervention) => i.type);
+  const typeCounts = interventionTypes.reduce((acc: Record<CoachingType, number>, type: CoachingType) => {
+    acc[type] = (acc[type] || 0) + 1;
+    return acc;
+  }, {} as Record<CoachingType, number>);
 
-    // Create skill scores from phase assessments
-    const speakingScore: CEFRSkillScore = {
-      score: Object.values(context.skillAssessments).reduce((sum, assessment) =>
-        sum + (assessment?.score || 0), 0) / Object.keys(context.skillAssessments).length || 0.5,
-      confidence: Object.values(context.skillAssessments).reduce((sum, assessment) =>
-        sum + (assessment?.confidence || 0), 0) / Object.keys(context.skillAssessments).length || 0.5,
-      evidence_count: Object.keys(context.skillAssessments).length,
-      raw_metrics: {}
-    };
+  const mostCommonIssue = Object.entries(typeCounts)
+    .sort(([,a], [,b]) => (b as number) - (a as number))[0]?.[0] as CoachingType || null;
 
-    const skillScores = {
-      speaking: speakingScore,
-      listening: { score: 0.5, confidence: 0.1, evidence_count: 0 }, // Would be assessed separately
-      reading: { score: 0.5, confidence: 0.1, evidence_count: 0 },   // Would be assessed separately
-      writing: { score: 0.5, confidence: 0.1, evidence_count: 0 }    // Would be assessed separately
-    };
+  const improvements: string[] = [];
+  const achievements: string[] = [];
 
-    const { level, confidence } = CEFREngine.calculateOverallLevel(skillScores);
+  // Analyze improvement patterns
+  if (context.recordings.length >= 2) {
+    const firstRecording = context.recordings[0];
+    const lastRecording = context.recordings[context.recordings.length - 1];
 
-    const assessment: CEFRAssessment = {
-      learner_id: context.learnerId,
-      level,
-      confidence,
-      skill_scores: skillScores,
-      evidence: context.recordings.map(recording => ({
-        type: `speaking_${recording.phase}`,
-        task_id: recording.storageKey,
-        score: context.skillAssessments[recording.phase]?.score || 0.5,
-        metrics: context.skillAssessments[recording.phase]?.raw_metrics || {},
-        timestamp: recording.timestamp,
-        weight: recording.phase === 'assessment' ? 2.0 : 1.0
-      })),
-      assessment_type: 'progress',
-      assessed_at: new Date().toISOString()
-    };
+    if (firstRecording.pauseRatio && lastRecording.pauseRatio) {
+      if (lastRecording.pauseRatio < firstRecording.pauseRatio * 0.8) {
+        improvements.push('Reduced pauses significantly');
+        achievements.push('Fluency Improvement');
+      }
+    }
 
-    return assessment;
+    if (firstRecording.fluencyMetrics && lastRecording.fluencyMetrics) {
+      if (lastRecording.fluencyMetrics.words_per_minute > firstRecording.fluencyMetrics.words_per_minute * 1.1) {
+        improvements.push('Increased speaking speed');
+        achievements.push('Speed Boost');
+      }
+    }
   }
-});
 
-const updateSessionAnalytics = assign({
-  sessionAnalytics: (context) => {
-    const interventionTypes = context.coachingHistory.map(i => i.type);
-    const typeCounts = interventionTypes.reduce((acc, type) => {
-      acc[type] = (acc[type] || 0) + 1;
-      return acc;
-    }, {} as Record<CoachingType, number>);
+  // Generate next session recommendations
+  const recommendations: string[] = [];
+  if (mostCommonIssue === 'pause_reduction') {
+    recommendations.push('Practice continuous speaking exercises');
+  }
+  if (mostCommonIssue === 'speed_training') {
+    recommendations.push('Focus on articulation and pronunciation');
+  }
+  if (context.coachingHistory.length === 0) {
+    recommendations.push('Try more challenging speaking topics');
+    achievements.push('Smooth Operator');
+  }
 
-    const mostCommonIssue = Object.entries(typeCounts)
-      .sort(([,a], [,b]) => b - a)[0]?.[0] as CoachingType || null;
-
-    const improvements: string[] = [];
-    const achievements: string[] = [];
-
-    // Analyze improvement patterns
-    if (context.recordings.length >= 2) {
-      const firstRecording = context.recordings[0];
-      const lastRecording = context.recordings[context.recordings.length - 1];
-
-      if (firstRecording.pauseRatio && lastRecording.pauseRatio) {
-        if (lastRecording.pauseRatio < firstRecording.pauseRatio * 0.8) {
-          improvements.push('Reduced pauses significantly');
-          achievements.push('Fluency Improvement');
-        }
-      }
-
-      if (firstRecording.fluencyMetrics && lastRecording.fluencyMetrics) {
-        if (lastRecording.fluencyMetrics.words_per_minute > firstRecording.fluencyMetrics.words_per_minute * 1.1) {
-          improvements.push('Increased speaking speed');
-          achievements.push('Speed Boost');
-        }
-      }
-    }
-
-    // Generate next session recommendations
-    const recommendations: string[] = [];
-    if (mostCommonIssue === 'pause_reduction') {
-      recommendations.push('Practice continuous speaking exercises');
-    }
-    if (mostCommonIssue === 'speed_training') {
-      recommendations.push('Focus on articulation and pronunciation');
-    }
-    if (context.coachingHistory.length === 0) {
-      recommendations.push('Try more challenging speaking topics');
-      achievements.push('Smooth Operator');
-    }
-
-    return {
+  return {
+    sessionAnalytics: {
       ...context.sessionAnalytics,
       mostCommonIssue,
       improvementAreas: improvements,
       achievements,
       nextSessionRecommendations: recommendations
+    }
+  };
+});
+
+const handleError = assign(({ context, event }) => {
+  if (event.type === 'HANDLE_ERROR') {
+    return {
+      errors: [...context.errors, event.error],
+      retryCount: context.retryCount + 1
     };
   }
+  return { retryCount: context.retryCount + 1 };
 });
 
-const handleError = assign({
-  errors: (context, event) => event.type === 'HANDLE_ERROR' ?
-    [...context.errors, event.error] : context.errors,
-  retryCount: (context) => context.retryCount + 1
-});
-
-const enableFallbackMode = assign({
-  fallbackMode: () => true,
-  analysisEnabled: () => false,
-  coachingSensitivity: () => 'low' as const
-});
+const enableFallbackMode = assign(() => ({
+  fallbackMode: true,
+  analysisEnabled: false,
+  coachingSensitivity: 'low' as const
+}));
 
 // Import actions
 import { enhancedSpeakingFlowActions } from './enhancedSpeakingFlowActions';
@@ -448,6 +461,11 @@ import { enhancedSpeakingFlowActions } from './enhancedSpeakingFlowActions';
 // ===== STATE MACHINE =====
 
 export const enhancedSpeakingFlowMachine = createMachine({
+  types: {
+    context: {} as EnhancedSpeakingContext,
+    events: {} as EnhancedSpeakingEvent
+  },
+
   id: 'enhancedSpeakingFlow',
   initial: 'idle',
   context: createInitialContext(),
@@ -457,31 +475,31 @@ export const enhancedSpeakingFlowMachine = createMachine({
       on: {
         START_SESSION: {
           target: 'initializing',
-          actions: assignSessionData
+          actions: assignSessionData as any
         }
       }
     },
 
     initializing: {
       // Initialize fluency analyzer, load learner profile, determine current level
-      entry: enhancedSpeakingFlowActions.initializeSession,
+      entry: enhancedSpeakingFlowActions.initializeSession as any,
       on: {
         INITIALIZE_COMPLETE: {
           target: 'introduction',
-          actions: updateCurrentLevel
+          actions: updateCurrentLevel as any
         },
         INITIALIZATION_FAILED: {
           target: 'fallback',
-          actions: [handleError, enableFallbackMode]
+          actions: [handleError as any, enableFallbackMode as any] as any
         }
       },
       after: {
         10000: {
           target: 'fallback',
           actions: [
-            assign({ errors: ({ context }) => [...context.errors, 'Initialization timeout'] }),
-            enableFallbackMode
-          ]
+            assign(({ context }) => ({ errors: [...context.errors, 'Initialization timeout'] })) as any,
+            enableFallbackMode as any
+          ] as any
         }
       }
     },
@@ -501,7 +519,7 @@ export const enhancedSpeakingFlowMachine = createMachine({
           on: {
             BEGIN_RECORDING: {
               target: 'recording',
-              actions: startPhaseRecording
+              actions: startPhaseRecording as any
             }
           }
         },
@@ -510,15 +528,15 @@ export const enhancedSpeakingFlowMachine = createMachine({
           // Real-time monitoring but no interventions during warmup
           on: {
             REALTIME_STATE_UPDATE: {
-              actions: updateRealtimeState
+              actions: updateRealtimeState as any
             },
             RECORDING_COMPLETE: {
               target: 'analyzing',
-              actions: completeRecording
+              actions: completeRecording as any
             },
             RECORDING_FAILED: {
               target: '#enhancedSpeakingFlow.error',
-              actions: handleError
+              actions: handleError as any
             }
           }
         },
@@ -527,17 +545,17 @@ export const enhancedSpeakingFlowMachine = createMachine({
           on: {
             FLUENCY_ANALYSIS_COMPLETE: {
               target: '#enhancedSpeakingFlow.practice',
-              actions: [updateFluencyMetrics, advanceToNextPhase]
+              actions: [updateFluencyMetrics, advanceToNextPhase] as any
             },
             HANDLE_ERROR: {
               target: '#enhancedSpeakingFlow.practice',
-              actions: [handleError, advanceToNextPhase]
+              actions: [handleError, advanceToNextPhase] as any
             }
           },
           after: {
             15000: {
               target: '#enhancedSpeakingFlow.practice',
-              actions: advanceToNextPhase
+              actions: advanceToNextPhase as any
             }
           }
         }
@@ -564,7 +582,7 @@ export const enhancedSpeakingFlowMachine = createMachine({
           on: {
             BEGIN_RECORDING: {
               target: 'activeRecording',
-              actions: startPhaseRecording
+              actions: startPhaseRecording as any
             }
           }
         },
@@ -577,11 +595,11 @@ export const enhancedSpeakingFlowMachine = createMachine({
               on: {
                 RECORDING_COMPLETE: {
                   target: '#enhancedSpeakingFlow.practice.analyzing',
-                  actions: completeRecording
+                  actions: completeRecording as any
                 },
                 RECORDING_FAILED: {
                   target: '#enhancedSpeakingFlow.error',
-                  actions: handleError
+                  actions: handleError as any
                 }
               }
             },
@@ -589,13 +607,13 @@ export const enhancedSpeakingFlowMachine = createMachine({
             monitoring: {
               on: {
                 REALTIME_STATE_UPDATE: {
-                  actions: updateRealtimeState
+                  actions: updateRealtimeState as any
                 },
                 INTERVENTION_TRIGGERED: [
                   {
                     target: '#enhancedSpeakingFlow.practice.coaching',
                     guard: shouldTriggerIntervention,
-                    actions: triggerCoachingIntervention
+                    actions: triggerCoachingIntervention as any
                   }
                 ]
               }
@@ -608,15 +626,15 @@ export const enhancedSpeakingFlowMachine = createMachine({
           on: {
             COACHING_COMPLETED: {
               target: 'activeRecording',
-              actions: completeCoachingIntervention
+              actions: completeCoachingIntervention as any
             },
             COACHING_SKIPPED: {
               target: 'activeRecording',
-              actions: completeCoachingIntervention
+              actions: completeCoachingIntervention as any
             },
             COACHING_DISMISSED: {
               target: 'activeRecording',
-              actions: completeCoachingIntervention
+              actions: completeCoachingIntervention as any
             }
           }
         },
@@ -625,11 +643,11 @@ export const enhancedSpeakingFlowMachine = createMachine({
           on: {
             FLUENCY_ANALYSIS_COMPLETE: {
               target: 'phaseComplete',
-              actions: updateFluencyMetrics
+              actions: updateFluencyMetrics as any
             },
             HANDLE_ERROR: {
               target: 'phaseComplete',
-              actions: handleError
+              actions: handleError as any
             }
           },
           after: {
@@ -642,7 +660,7 @@ export const enhancedSpeakingFlowMachine = createMachine({
             {
               target: 'checkPhase',
               guard: hasMorePhases,
-              actions: advanceToNextPhase
+              actions: advanceToNextPhase as any
             },
             {
               target: '#enhancedSpeakingFlow.assessment'
@@ -660,7 +678,7 @@ export const enhancedSpeakingFlowMachine = createMachine({
           on: {
             BEGIN_RECORDING: {
               target: 'recording',
-              actions: startPhaseRecording
+              actions: startPhaseRecording as any
             }
           }
         },
@@ -668,15 +686,15 @@ export const enhancedSpeakingFlowMachine = createMachine({
         recording: {
           on: {
             REALTIME_STATE_UPDATE: {
-              actions: updateRealtimeState
+              actions: updateRealtimeState as any
             },
             RECORDING_COMPLETE: {
               target: 'analyzing',
-              actions: completeRecording
+              actions: completeRecording as any
             },
             RECORDING_FAILED: {
               target: '#enhancedSpeakingFlow.error',
-              actions: handleError
+              actions: handleError as any
             }
           }
         },
@@ -685,17 +703,17 @@ export const enhancedSpeakingFlowMachine = createMachine({
           on: {
             FLUENCY_ANALYSIS_COMPLETE: {
               target: '#enhancedSpeakingFlow.results',
-              actions: [updateFluencyMetrics, calculateFinalAssessment, updateSessionAnalytics]
+              actions: [updateFluencyMetrics, calculateFinalAssessment, updateSessionAnalytics] as any
             },
             HANDLE_ERROR: {
               target: '#enhancedSpeakingFlow.results',
-              actions: [handleError, calculateFinalAssessment, updateSessionAnalytics]
+              actions: [handleError, calculateFinalAssessment, updateSessionAnalytics] as any
             }
           },
           after: {
             20000: {
               target: '#enhancedSpeakingFlow.results',
-              actions: [calculateFinalAssessment, updateSessionAnalytics]
+              actions: [calculateFinalAssessment, updateSessionAnalytics] as any
             }
           }
         }
@@ -715,11 +733,11 @@ export const enhancedSpeakingFlowMachine = createMachine({
         RETRY_PHASE: {
           target: 'practice',
           guard: ({ context }) => context.retryCount < 3,
-          actions: assign({ retryCount: ({ context }) => context.retryCount + 1 })
+          actions: assign(({ context }) => ({ retryCount: context.retryCount + 1 })) as any
         },
         ENABLE_FALLBACK_MODE: {
           target: 'fallback',
-          actions: enableFallbackMode
+          actions: enableFallbackMode as any
         },
         END_SESSION: 'complete'
       }
@@ -737,18 +755,18 @@ export const enhancedSpeakingFlowMachine = createMachine({
       on: {
         RECORDING_COMPLETE: {
           target: 'results',
-          actions: [completeRecording, calculateFinalAssessment, updateSessionAnalytics]
+          actions: [completeRecording, calculateFinalAssessment, updateSessionAnalytics] as any
         },
         RECORDING_FAILED: {
           target: 'error',
-          actions: handleError
+          actions: handleError as any
         }
       }
     },
 
     complete: {
       type: 'final',
-      entry: enhancedSpeakingFlowActions.cleanupSession
+      entry: enhancedSpeakingFlowActions.cleanupSession as any
     }
   },
 

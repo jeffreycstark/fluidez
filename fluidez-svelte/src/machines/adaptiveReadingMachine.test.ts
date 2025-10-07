@@ -122,10 +122,10 @@ describe('Adaptive Reading State Machine', () => {
 
     it('should determine correct resumption state', () => {
       // Test resuming with questions in progress
-      const withQuestionsData = {
+      const withQuestionsData: Partial<AdaptiveReadingContext> = {
         learner_id: 'test',
         comprehension_questions: [
-          { id: 'q1', type: 'multiple_choice', question_text: 'Test?', correct_answer: 'A', difficulty_level: 0.5, cognitive_load: 'medium' as const }
+          { id: 'q1', type: 'multiple_choice' as const, question_text: 'Test?', correct_answer: 'A', difficulty_level: 0.5, cognitive_load: 'medium' as const }
         ],
         current_question_index: 0
       };

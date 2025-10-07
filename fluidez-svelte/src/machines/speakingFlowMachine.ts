@@ -19,8 +19,12 @@ type SpeakingFlowEvent =
   | { type: 'SKIP' }
   | { type: 'FINISH' };
 
-export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFlowEvent>({
+export const speakingFlowMachine = createMachine({
   id: 'speakingFlow',
+  types: {} as {
+    context: SpeakingFlowContext;
+    events: SpeakingFlowEvent;
+  },
   initial: 'idle',
   context: {
     pauseRatio: undefined,
@@ -46,9 +50,9 @@ export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFl
       on: {
         RECORDING_COMPLETE: {
           target: 'branch',
-          actions: assign({
-            pauseRatio: (_, event) => event.pauseRatio,
-            recordings: (context, event) => [
+          actions: assign(({ context, event }) => ({
+            pauseRatio: event.pauseRatio,
+            recordings: [
               ...context.recordings,
               {
                 stage: 'spk20',
@@ -56,7 +60,7 @@ export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFl
                 storageKey: event.storageKey
               }
             ]
-          })
+          }))
         }
       }
     },
@@ -66,11 +70,11 @@ export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFl
       always: [
         {
           target: 'pauseCoach1',
-          cond: (context) => (context.pauseRatio ?? 0) > 0.35
+          guard: ({ context }: { context: SpeakingFlowContext }) => (context.pauseRatio ?? 0) > 0.35
         },
         {
           target: 'spk60_1',
-          cond: (context) => (context.pauseRatio ?? 0) <= 0.35
+          guard: ({ context }: { context: SpeakingFlowContext }) => (context.pauseRatio ?? 0) <= 0.35
         }
       ]
     },
@@ -96,8 +100,8 @@ export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFl
       on: {
         RECORDING_COMPLETE: {
           target: 'spk60_1',
-          actions: assign({
-            recordings: (context, event) => [
+          actions: assign(({ context, event }) => ({
+            recordings: [
               ...context.recordings,
               {
                 stage: 'pauseCoach3',
@@ -105,7 +109,7 @@ export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFl
                 storageKey: event.storageKey
               }
             ]
-          })
+          }))
         }
       }
     },
@@ -115,8 +119,8 @@ export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFl
       on: {
         RECORDING_COMPLETE: {
           target: 'spk60_2',
-          actions: assign({
-            recordings: (context, event) => [
+          actions: assign(({ context, event }) => ({
+            recordings: [
               ...context.recordings,
               {
                 stage: 'spk60_1',
@@ -124,7 +128,7 @@ export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFl
                 storageKey: event.storageKey
               }
             ]
-          })
+          }))
         },
         RETRY: 'spk60_1'
       }
@@ -135,8 +139,8 @@ export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFl
       on: {
         RECORDING_COMPLETE: {
           target: 'spk60_3',
-          actions: assign({
-            recordings: (context, event) => [
+          actions: assign(({ context, event }) => ({
+            recordings: [
               ...context.recordings,
               {
                 stage: 'spk60_2',
@@ -144,7 +148,7 @@ export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFl
                 storageKey: event.storageKey
               }
             ]
-          })
+          }))
         },
         RETRY: 'spk60_2'
       }
@@ -155,8 +159,8 @@ export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFl
       on: {
         RECORDING_COMPLETE: {
           target: 'summary',
-          actions: assign({
-            recordings: (context, event) => [
+          actions: assign(({ context, event }) => ({
+            recordings: [
               ...context.recordings,
               {
                 stage: 'spk60_3',
@@ -164,7 +168,7 @@ export const speakingFlowMachine = createMachine<SpeakingFlowContext, SpeakingFl
                 storageKey: event.storageKey
               }
             ]
-          })
+          }))
         },
         RETRY: 'spk60_3'
       }

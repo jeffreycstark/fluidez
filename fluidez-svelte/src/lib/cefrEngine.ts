@@ -30,7 +30,7 @@ export interface CEFRSkillScore {
   score: number; // 0.0 - 1.0 normalized score
   confidence: number; // 0.0 - 1.0 confidence in the score
   evidence_count: number; // Number of assessment data points
-  raw_metrics?: Record<string, number>; // Raw assessment metrics
+  raw_metrics?: Record<string, number | string>; // Raw assessment metrics
 }
 
 export interface CEFREvidence {
@@ -323,7 +323,7 @@ export class CEFREngine {
   ): string {
     const gap = CEFR_LEVEL_VALUES[target] - CEFR_LEVEL_VALUES[current];
 
-    const interventionMap = {
+    const interventionMap: Record<SkillArea, Record<number, string>> = {
       speaking: {
         1: 'pronunciation_focus',
         2: 'fluency_building',

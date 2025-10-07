@@ -5,8 +5,9 @@
  * Implements 3-phase assessment: screener → skill assessment → confirmation
  */
 
-import { createMachine, assign } from 'xstate';
-import { CEFRLevel, CEFREngine } from '../lib/cefrEngine';
+import { createMachine, assign, fromPromise } from 'xstate';
+import type { CEFRLevel } from '../lib/cefrEngine';
+import { CEFREngine } from '../lib/cefrEngine';
 
 export interface PlacementTestItem {
   id: string;
@@ -69,19 +70,21 @@ export interface PlacementTestContext {
   time_remaining: number; // seconds
 }
 
+export type PlacementTestEvent =
+  | { type: 'START_TEST'; learner_id: string }
+  | { type: 'ITEM_LOADED'; item: PlacementTestItem }
+  | { type: 'SUBMIT_ANSWER'; answer: string; confidence?: number }
+  | { type: 'TIMEOUT' }
+  | { type: 'SKIP_ITEM' }
+  | { type: 'PHASE_COMPLETE' }
+  | { type: 'RESTART_TEST' }
+  | { type: 'ERROR'; message: string }
+  | { type: 'ITEMS_LOADED'; items: PlacementTestItem[] };
+
 export const placementTestMachine = createMachine({
   types: {
     context: {} as PlacementTestContext,
-    events: {} as
-      | { type: 'START_TEST'; learner_id: string }
-      | { type: 'ITEM_LOADED'; item: PlacementTestItem }
-      | { type: 'SUBMIT_ANSWER'; answer: string; confidence?: number }
-      | { type: 'TIMEOUT' }
-      | { type: 'SKIP_ITEM' }
-      | { type: 'PHASE_COMPLETE' }
-      | { type: 'RESTART_TEST' }
-      | { type: 'ERROR'; message: string }
-      | { type: 'ITEMS_LOADED'; items: PlacementTestItem[] }
+    events: {} as PlacementTestEvent
   },
 
   id: 'placementTest',
@@ -159,7 +162,10 @@ export const placementTestMachine = createMachine({
         onError: {
           target: 'error',
           actions: assign({
-            error_message: ({ event }) => event.error?.message || 'Failed to load test items',
+            error_message: ({ event }) => {
+              const error = event.error as Error | undefined;
+              return error?.message || 'Failed to load test items';
+            },
             is_loading: false
           })
         }
@@ -353,6 +359,7 @@ export const placementTestMachine = createMachine({
       invoke: {
         id: 'calculateResults',
         src: 'calculateFinalResults',
+        input: ({ context }) => context,
         onDone: {
           target: 'completed',
           actions: assign({
@@ -365,7 +372,10 @@ export const placementTestMachine = createMachine({
         onError: {
           target: 'error',
           actions: assign({
-            error_message: ({ event }) => event.error?.message || 'Failed to calculate results',
+            error_message: ({ event }) => {
+              const error = event.error as Error | undefined;
+              return error?.message || 'Failed to calculate results';
+            },
             is_loading: false
           })
         }
@@ -623,7 +633,7 @@ export const placementTestMachine = createMachine({
 
   // Actors (services)
   actors: {
-    loadTestItems: async () => {
+    loadTestItems: fromPromise(async () => {
       // This would load items from the database
       // For now, return mock data structure
       return {
@@ -631,17 +641,17 @@ export const placementTestMachine = createMachine({
         skill: [] as PlacementTestItem[],
         confirmation: [] as PlacementTestItem[]
       };
-    },
+    }),
 
-    calculateFinalResults: async ({ context }) => {
+    calculateFinalResults: fromPromise(async ({ input }: { input: PlacementTestContext }) => {
       // Calculate final CEFR assessment using the engine
-      const skillScores = Object.entries(context.adaptive_state.skill_scores)
+      const skillScores = Object.entries(input.adaptive_state.skill_scores)
         .reduce((acc, [skill, score]) => {
           acc[skill as any] = {
             score,
-            confidence: context.adaptive_state.confidence,
-            evidence_count: context.responses.filter(r => {
-              const item = [...context.screener_items, ...context.skill_items, ...context.confirmation_items]
+            confidence: input.adaptive_state.confidence,
+            evidence_count: input.responses.filter((r: PlacementResponse) => {
+              const item = [...input.screener_items, ...input.skill_items, ...input.confirmation_items]
                 .find(item => item.id === r.item_id);
               return item?.skill_area === skill;
             }).length
@@ -656,6 +666,6 @@ export const placementTestMachine = createMachine({
         confidence: overallAssessment.confidence,
         skill_breakdown: overallAssessment.breakdown
       };
-    }
+    })
   }
 });
