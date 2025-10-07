@@ -564,51 +564,56 @@ export class QuestionGeneratorEngine {
     // Identify grammar elements to remove based on CEFR level
     const grammarTarget = this.identifyGrammarTarget(targetSentence, level);
 
-    if (!grammarTarget) {
-      // Fallback to simple verb form
-      const words = targetSentence.split(/\s+/);
-      const verbIndex = words.findIndex(word => word.match(/\b(is|are|was|were|has|have|will|would)\b/));
+    if (grammarTarget) {
+      // Use the identified grammar target
+      const sentenceWithGap = grammarTarget.sentence_with_gap;
+      const correct_answer = grammarTarget.correct_form;
 
-      if (verbIndex >= 0) {
-        const correctAnswer = words[verbIndex];
-        const sentenceWithGap = words.map((word, i) => i === verbIndex ? '_____' : word).join(' ');
-
-        return {
-          id: `cg_${index}_${Date.now()}`,
-          type: 'cloze_grammar',
-          difficulty_level: level,
-          question_text: `Fill in the blank: ${sentenceWithGap}`,
-          correct_answer: correctAnswer,
-          options: this.generateGrammarOptions(correctAnswer, level),
-          cognitive_load: QUESTION_TEMPLATES.cloze_grammar.cognitive_load,
-          educational_objective: 'Test grammatical competence',
-          passage_reference: {
-            start_index: passage.indexOf(targetSentence),
-            end_index: passage.indexOf(targetSentence) + targetSentence.length,
-            target_text: targetSentence
-          }
-        };
-      }
+      return {
+        id: `cg_${index}_${Date.now()}`,
+        type: 'cloze_grammar',
+        difficulty_level: level,
+        question_text: `Choose the correct form: ${sentenceWithGap}`,
+        correct_answer,
+        options: this.generateGrammarOptions(correct_answer, level),
+        cognitive_load: QUESTION_TEMPLATES.cloze_grammar.cognitive_load,
+        educational_objective: 'Test grammatical competence in context',
+        passage_reference: {
+          start_index: passage.indexOf(targetSentence),
+          end_index: passage.indexOf(targetSentence) + targetSentence.length,
+          target_text: targetSentence
+        }
+      };
     }
 
-    const sentenceWithGap = grammarTarget.sentence_with_gap;
-    const correct_answer = grammarTarget.correct_form;
+    // Fallback to simple verb form when grammarTarget is null
+    const words = targetSentence.split(/\s+/);
+    // Expanded verb detection for fallback
+    let verbIndex = words.findIndex(word => word.match(/\b(is|are|was|were|has|have|will|would|went|came|got|made|took|said|did)\b/i));
 
-    return {
-      id: `cg_${index}_${Date.now()}`,
-      type: 'cloze_grammar',
-      difficulty_level: level,
-      question_text: `Choose the correct form: ${sentenceWithGap}`,
-      correct_answer,
-      options: this.generateGrammarOptions(correct_answer, level),
-      cognitive_load: QUESTION_TEMPLATES.cloze_grammar.cognitive_load,
-      educational_objective: 'Test grammatical competence in context',
-      passage_reference: {
-        start_index: passage.indexOf(targetSentence),
-        end_index: passage.indexOf(targetSentence) + targetSentence.length,
-        target_text: targetSentence
-      }
-    };
+    if (verbIndex >= 0) {
+      const correctAnswer = words[verbIndex];
+      const sentenceWithGap = words.map((word, i) => i === verbIndex ? '_____' : word).join(' ');
+
+      return {
+        id: `cg_${index}_${Date.now()}`,
+        type: 'cloze_grammar',
+        difficulty_level: level,
+        question_text: `Fill in the blank: ${sentenceWithGap}`,
+        correct_answer: correctAnswer,
+        options: this.generateGrammarOptions(correctAnswer, level),
+        cognitive_load: QUESTION_TEMPLATES.cloze_grammar.cognitive_load,
+        educational_objective: 'Test grammatical competence',
+        passage_reference: {
+          start_index: passage.indexOf(targetSentence),
+          end_index: passage.indexOf(targetSentence) + targetSentence.length,
+          target_text: targetSentence
+        }
+      };
+    }
+
+    // Final fallback - create a simple question if no verbs found
+    throw new Error(`Unable to generate cloze grammar question for sentence: "${targetSentence}"`);
   }
 
   /**
@@ -908,59 +913,145 @@ export class QuestionGeneratorEngine {
     answer: string;
     category: string;
   } {
-    // Simple pattern matching for key information
-    const words = sentence.split(/\s+/);
+    // Improved pattern matching for specific information types
+    const lowerSentence = sentence.toLowerCase();
 
-    // Look for factual information patterns
-    if (sentence.match(/\b(is|are|was|were)\b/)) {
-      const subject = words.slice(0, words.findIndex(w => ['is', 'are', 'was', 'were'].includes(w))).join(' ');
-      const predicate = words.slice(words.findIndex(w => ['is', 'are', 'was', 'were'].includes(w)) + 1).join(' ');
-
-      return {
-        question: `what is true about ${subject}`,
-        answer: predicate,
-        category: 'factual'
-      };
+    // Check for name patterns
+    if (lowerSentence.includes('my name is')) {
+      const nameMatch = sentence.match(/my name is\s+([A-Z][a-z]+)/i);
+      if (nameMatch) {
+        return {
+          question: 'what is the person\'s name',
+          answer: nameMatch[1],
+          category: 'name'
+        };
+      }
     }
 
-    // Fallback to general information
+    // Check for location/origin patterns
+    if (lowerSentence.includes('from ') && (lowerSentence.includes('i am from') || lowerSentence.includes('come from'))) {
+      const locationMatch = sentence.match(/(?:from)\s+([A-Z][a-z]+)/i);
+      if (locationMatch) {
+        return {
+          question: 'where is the person from',
+          answer: locationMatch[1],
+          category: 'country'
+        };
+      }
+    }
+
+    // Check for food/drink preferences
+    if (lowerSentence.includes('like to eat')) {
+      const foodMatch = sentence.match(/like to eat\s+([a-z]+)/i);
+      if (foodMatch) {
+        return {
+          question: 'what does the person like to eat',
+          answer: foodMatch[1],
+          category: 'food'
+        };
+      }
+    }
+
+    if (lowerSentence.includes('drink')) {
+      const drinkMatch = sentence.match(/drink\s+([a-z]+)/i);
+      if (drinkMatch) {
+        return {
+          question: 'what does the person drink',
+          answer: drinkMatch[1],
+          category: 'drink'
+        };
+      }
+    }
+
+    // Check for activities
+    if (lowerSentence.includes('going to')) {
+      const activityMatch = sentence.match(/going to the\s+([a-z]+)/i);
+      if (activityMatch) {
+        return {
+          question: 'where is the person going',
+          answer: activityMatch[1],
+          category: 'place'
+        };
+      }
+    }
+
+    // Check for weather
+    if (lowerSentence.includes('day') && (lowerSentence.includes('sunny') || lowerSentence.includes('rainy') || lowerSentence.includes('cloudy'))) {
+      const weatherMatch = sentence.match(/(sunny|rainy|cloudy|windy|snowy|hot|cold)/i);
+      if (weatherMatch) {
+        return {
+          question: 'what is the weather like',
+          answer: weatherMatch[1],
+          category: 'weather'
+        };
+      }
+    }
+
+    // Fallback to simple question about the sentence
+    const firstFewWords = sentence.split(' ').slice(0, 5).join(' ');
     return {
-      question: 'what does the passage state',
-      answer: sentence.length > 50 ? sentence.substring(0, 50) + '...' : sentence,
+      question: 'what does the passage say',
+      answer: firstFewWords,
       category: 'general'
     };
   }
 
   private generatePlausibleDistractors(correct: string, level: CEFRLevel, category: string): string[] {
-    const baseDistractors = COMMON_DISTRACTORS[category] || COMMON_DISTRACTORS['attitudes'];
+    // Create meaningful, contextually appropriate distractors based on category
+    const distractors: string[] = [];
 
-    // Generate contextually appropriate but incorrect alternatives
-    const distractors = [
-      this.modifyForDistractor(correct, 'negate'),
-      this.modifyForDistractor(correct, 'similar_concept'),
-      this.modifyForDistractor(correct, 'tangential')
-    ].filter(d => d !== correct && d.length > 0);
-
-    return distractors.length >= 3 ? distractors.slice(0, 3) :
-           [...distractors, ...baseDistractors].slice(0, 3);
-  }
-
-  private modifyForDistractor(original: string, strategy: string): string {
-    switch (strategy) {
-      case 'negate':
-        return original.includes('not') ? original.replace('not', '') : `not ${original}`;
-      case 'similar_concept':
-        // Simple substitution with similar terms
-        return original
-          .replace(/good/g, 'bad')
-          .replace(/important/g, 'minor')
-          .replace(/many/g, 'few')
-          .replace(/large/g, 'small');
-      case 'tangential':
-        return `related but different concept from ${original}`;
+    switch (category) {
+      case 'name':
+        distractors.push('John', 'Sarah', 'Michael', 'Emma');
+        break;
+      case 'country':
+        distractors.push('France', 'Germany', 'Italy', 'Portugal', 'Mexico', 'Brazil');
+        break;
+      case 'city':
+        distractors.push('Paris', 'London', 'New York', 'Tokyo', 'Berlin', 'Rome');
+        break;
+      case 'food':
+        distractors.push('pasta', 'salad', 'soup', 'sandwich', 'rice', 'bread');
+        break;
+      case 'drink':
+        distractors.push('tea', 'water', 'juice', 'soda', 'milk', 'wine');
+        break;
+      case 'activity':
+        distractors.push('swimming', 'reading', 'cooking', 'shopping', 'working', 'studying');
+        break;
+      case 'place':
+        distractors.push('restaurant', 'library', 'school', 'office', 'hospital', 'store');
+        break;
+      case 'time':
+        distractors.push('morning', 'afternoon', 'evening', 'yesterday', 'tomorrow', 'last week');
+        break;
+      case 'weather':
+        distractors.push('rainy', 'cloudy', 'windy', 'snowy', 'hot', 'cold');
+        break;
+      case 'color':
+        distractors.push('red', 'blue', 'green', 'yellow', 'black', 'white');
+        break;
+      case 'number':
+        distractors.push('one', 'two', 'three', 'five', 'ten', 'many');
+        break;
       default:
-        return `alternative to ${original}`;
+        // For other categories, create reasonable alternatives
+        if (correct.toLowerCase().includes('good')) {
+          distractors.push('bad', 'okay', 'terrible', 'excellent');
+        } else if (correct.toLowerCase().includes('big')) {
+          distractors.push('small', 'medium', 'tiny', 'huge');
+        } else if (correct.toLowerCase().includes('happy')) {
+          distractors.push('sad', 'angry', 'tired', 'excited');
+        } else {
+          // Generic but reasonable alternatives
+          distractors.push('something else', 'different thing', 'other option', 'alternative choice');
+        }
     }
+
+    // Filter out the correct answer and return 3 distractors
+    return distractors
+      .filter(d => d.toLowerCase() !== correct.toLowerCase())
+      .slice(0, 3);
   }
 
   private identifyGrammarTarget(sentence: string, level: CEFRLevel): {
@@ -974,8 +1065,8 @@ export class QuestionGeneratorEngine {
     switch (level) {
       case 'A1':
       case 'A2':
-        // Simple tenses, articles
-        const verbIndex = words.findIndex(word => word.match(/\b(is|are|was|were)\b/));
+        // Try be verbs first
+        let verbIndex = words.findIndex(word => word.match(/\b(is|are|was|were)\b/i));
         if (verbIndex >= 0) {
           return {
             sentence_with_gap: words.map((w, i) => i === verbIndex ? '_____' : w).join(' '),
@@ -983,12 +1074,32 @@ export class QuestionGeneratorEngine {
             grammar_point: 'be_verb'
           };
         }
+
+        // Try common past tense verbs
+        verbIndex = words.findIndex(word => word.match(/\b(went|came|got|made|took|gave|said|did|had)\b/i));
+        if (verbIndex >= 0) {
+          return {
+            sentence_with_gap: words.map((w, i) => i === verbIndex ? '_____' : w).join(' '),
+            correct_form: words[verbIndex],
+            grammar_point: 'past_tense'
+          };
+        }
+
+        // Try simple present verbs
+        verbIndex = words.findIndex(word => word.match(/\b(go|goes|like|likes|eat|eats|play|plays|work|works)\b/i));
+        if (verbIndex >= 0) {
+          return {
+            sentence_with_gap: words.map((w, i) => i === verbIndex ? '_____' : w).join(' '),
+            correct_form: words[verbIndex],
+            grammar_point: 'simple_present'
+          };
+        }
         break;
 
       case 'B1':
       case 'B2':
         // Present perfect, conditionals
-        const perfectIndex = words.findIndex(word => word.match(/\b(have|has|had)\b/));
+        let perfectIndex = words.findIndex(word => word.match(/\b(have|has|had)\b/i));
         if (perfectIndex >= 0) {
           return {
             sentence_with_gap: words.map((w, i) => i === perfectIndex ? '_____' : w).join(' '),
@@ -996,12 +1107,22 @@ export class QuestionGeneratorEngine {
             grammar_point: 'auxiliary_verb'
           };
         }
+
+        // Try progressive forms
+        perfectIndex = words.findIndex(word => word.match(/\b(am|is|are|was|were)\b/i));
+        if (perfectIndex >= 0) {
+          return {
+            sentence_with_gap: words.map((w, i) => i === perfectIndex ? '_____' : w).join(' '),
+            correct_form: words[perfectIndex],
+            grammar_point: 'progressive_tense'
+          };
+        }
         break;
 
       case 'C1':
       case 'C2':
         // Complex conditionals, subjunctive
-        const modalIndex = words.findIndex(word => word.match(/\b(would|should|could|might)\b/));
+        const modalIndex = words.findIndex(word => word.match(/\b(would|should|could|might|must|ought)\b/i));
         if (modalIndex >= 0) {
           return {
             sentence_with_gap: words.map((w, i) => i === modalIndex ? '_____' : w).join(' '),
